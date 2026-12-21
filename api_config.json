@@ -1,0 +1,9 @@
+{
+  "enabled": true,
+  "base_url": "http://127.0.0.1:8080/v1",
+  "api_key": "local",
+  "model": "swift-qwen4-35b-a3b-iq3_s",
+  "temperature": 0.9,
+  "max_tokens": 512,
+  "timeout_sec": 20.0
+}

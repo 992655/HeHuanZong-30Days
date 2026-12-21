@@ -1,0 +1,16 @@
+# Godot 4 导入缓存与日志
+.godot/
+*.translation
+
+# 抠图中间缓存 / 旧版脚本备份（可重新生成，不入库）
+tools/_cut_work/
+tools/_merge_bak_*/
+scripts.bak-before-*/
+scripts.bak-before-polish/
+
+# 临时文件
+*.tmp
+*.bak
+*~
+Thumbs.db
+desktop.ini
