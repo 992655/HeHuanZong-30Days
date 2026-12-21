@@ -144,7 +144,7 @@ func refresh() -> void:
 		backdrop.visible = bt != null
 	name_lbl.text = "%s · %s" % [c["name"], Data.TIER_NAMES[st.tier_of(id)]]
 	var left: int = st.days_left()
-	line_lbl.text = "距爆体 %d 天 ｜ 好感 %d ｜ 妖丹线索 %d/6" % [left, int(st.aff[id]), st.mystery]
+	line_lbl.text = "距爆体 %d 天 ｜ 好感 %d ｜ 妖丹线索 %d/6" % [left, int(st.aff.get(id, 0)), st.mystery]
 
 
 func say(text: String, dur: float = 3.2) -> void:
@@ -286,7 +286,7 @@ func _pet_clicked() -> void:
 			pool.append_array(Data.MISC_LINES["pet_lines"][k])
 	if pool.is_empty():
 		pool = Data.MISC_LINES["pet_lines"]["default"]
-	var can_gain: bool = not st.finished and int(st.aff[id]) < GameState.AFF_CAP
+	var can_gain: bool = not st.finished and int(st.aff.get(id, 0)) < GameState.AFF_CAP
 	if int(st.pet_pat_day) != st.day:
 		st.pet_pat_day = st.day
 		st.pet_pat_today = 0
@@ -321,7 +321,7 @@ func _on_menu(id: int) -> void:
 			var idx: int = Data.CHAR_ORDER.find(cur)
 			host.focus = Data.CHAR_ORDER[(idx + 1) % Data.CHAR_ORDER.size()]
 			refresh()
-			say("换成 %s 陪你啦～" % Data.CHARS[host.focus]["name"], 2.0)
+			say("换成 %s 陪你啦～" % str(Data.CHARS.get(host.focus, {}).get("name", str(host.focus))), 2.0)
 		4:
 			host.call("_quit_game")
 
@@ -363,7 +363,7 @@ func _pet_ai_chat() -> void:
 	ai_req_char = id
 	var st = host.st
 	var c: Dictionary = Data.CHARS[id]
-	var sys := "你在扮演修仙游戏《合欢宗老祖逼我三十天脱单》里的角色「%s」（%s）。性格与口吻参考：%s。玩家是男主角，被种了妖丹，距离爆体还有 %d 天，当前你对他好感 %d。请用一句不超过 40 字的台词回应，保持角色口吻，不出戏，不要解释。" % [c["name"], c["title"], c["desc"], st.days_left(), int(st.aff[id])]
+	var sys := "你在扮演修仙游戏《合欢宗老祖逼我三十天脱单》里的角色「%s」（%s）。性格与口吻参考：%s。玩家是男主角，被种了妖丹，距离爆体还有 %d 天，当前你对他好感 %d。请用一句不超过 40 字的台词回应，保持角色口吻，不出戏，不要解释。" % [c["name"], c["title"], c["desc"], st.days_left(), int(st.aff.get(id, 0))]
 	var user := "（玩家戳了戳你，期待你说点什么）"
 	var body := {
 		"model": str(ai_cfg.get("model", "default")),

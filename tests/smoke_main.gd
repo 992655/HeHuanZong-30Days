@@ -169,6 +169,18 @@ func _test_main_scene() -> void:
 		"%s / %s" % [str(m.portrait_2d._tex), str(m.portrait_2d.char_id)])
 	ok(m.audio != null and m.audio._streams.size() == 6, "主场景音频已装配")
 	ok(m.flow != null and m.screens != null and m.char_view != null and m.pet != null, "flow/screens/char_view/pet 子模块已装配")
+	# 旧档含未登记角色 id（aff/undress/dual_done 里的 ghost）：打开角色卡（正常 id 与非法 id）都不崩
+	m._open_char_view_for("ghost")
+	await process_frame
+	ok(m.char_view != null and m.char_view.visible and str(m.char_view.id) == "linshuang",
+		"角色卡以未登记 id 打开回退凌霜", str(m.char_view.id if m.char_view != null else "null"))
+	m._open_char_view_for("baizhi")
+	await process_frame
+	ok(m.char_view.visible and str(m.char_view.id) == "baizhi" and m.char_view.title_lbl.text == "白芷"
+		and m.char_view.sub_lbl.text.find("药铺老板娘") >= 0,
+		"角色卡打开白芷并刷新（title/sub 已填）", "%s / %s / %s" % [str(m.char_view.id), m.char_view.title_lbl.text, m.char_view.sub_lbl.text])
+	m._close_char_view()
+	await process_frame
 	m.queue_free()
 	await process_frame
 	await process_frame

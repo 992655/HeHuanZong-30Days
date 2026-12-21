@@ -85,7 +85,8 @@ CHARS = {
     },
 }
 
-POSES = ["standing", "lap", "cowgirl", "side", "doggy", "missionary"]
+from pose_ids import load_pose_ids  # 体位 id 单一真源：scripts/dual_play.gd 的 POSES（不再手抄）
+POSES = load_pose_ids()
 
 # 前戏状态差分（半褪内袍 / 贴身相拥，非进入；用于「入」之前过渡，减少从立绘直接跳到全裸 POV 的割裂）
 PRELUDE = ("pov, standing, facing viewer, close hug, arms around viewer's neck, body press, foreheads almost touching, "

@@ -5,9 +5,6 @@ const UI = preload("res://scripts/ui_kit.gd")
 const Data = preload("res://scripts/data.gd")
 const Char2D = preload("res://scripts/char2d.gd")
 
-const W := 1152.0
-const H := 720.0
-const UNDRESS_NAMES := ["正装", "外袍褪下", "素白中衣", "薄纱寝衣"]
 const VIEW_ORDER := ["linshuang", "baizhi", "xiaoman", "canglan", "youji"]
 const DEFAULT_SAY := "点她试试：摸头、戳一戳、或者……掀她一层衣服。"
 
@@ -29,12 +26,12 @@ var btn_dual: Button = null
 func setup(host_ref: Node) -> void:
 	host = host_ref
 	position = Vector2.ZERO
-	size = Vector2(W, H)
+	size = Vector2(UI.W, UI.H)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	var dim := ColorRect.new()
 	dim.position = Vector2.ZERO
-	dim.size = Vector2(W, H)
+	dim.size = Vector2(UI.W, UI.H)
 	dim.color = Color(0.03, 0.03, 0.08, 0.94)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
@@ -44,7 +41,7 @@ func setup(host_ref: Node) -> void:
 func _build() -> void:
 	bg_rect = TextureRect.new()
 	bg_rect.position = Vector2.ZERO
-	bg_rect.size = Vector2(W, H)
+	bg_rect.size = Vector2(UI.W, UI.H)
 	bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg_rect.texture = host.call("_get_tex", "res://bg/bg_courtyard.png")
@@ -145,10 +142,10 @@ func refresh() -> void:
 		title_lbl.text = str(Data.YOUJI["name"])
 		sub_lbl.text = "%s ｜ 好感 ——" % str(Data.YOUJI["title"])
 	else:
-		var c: Dictionary = Data.CHARS[id]
-		title_lbl.text = str(c["name"])
-		sub_lbl.text = "%s ｜ 偏爱 %s ｜ 好感 %d（%s）" % [c["title"], c["fav_name"], int(st.aff[id]), Data.TIER_NAMES[st.tier_of(id)]]
-	und_lbl.text = "衣装状态：%s（%d / %d 层）" % [UNDRESS_NAMES[und], und, cap]
+		var c: Dictionary = Data.CHARS.get(id, {})
+		title_lbl.text = str(c.get("name", id))
+		sub_lbl.text = "%s ｜ 偏爱 %s ｜ 好感 %d（%s）" % [c.get("title", ""), c.get("fav_name", ""), int(st.aff.get(id, 0)), Data.TIER_NAMES[st.tier_of(id)]]
+	und_lbl.text = "衣装状态：%s（%d / %d 层）" % [Data.UNDRESS_NAMES[und], und, cap]
 	btn_strip.disabled = und >= cap
 	btn_dress.disabled = und <= 0
 	btn_all.disabled = und <= 0

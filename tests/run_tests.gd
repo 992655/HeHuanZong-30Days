@@ -7,10 +7,33 @@ const Data = preload("res://scripts/data.gd")
 const GameState = preload("res://scripts/game_state.gd")
 const SaveService = preload("res://scripts/save_service.gd")
 const Char2D = preload("res://scripts/char2d.gd")
+const Flow = preload("res://scripts/flow.gd")
 
 var passed := 0
 var failed := 0
 var fails: Array = []
+
+
+class BgFakeHost extends RefCounted:
+	## 只给 flow._present_event 用的最小宿主：截获最终传进对话弹窗的 bg
+	var st = null
+	var got_bg := ""
+	var opts := 0
+
+	func _open_dlg(_title, _speaker, _body, bg) -> void:
+		got_bg = str(bg)
+
+	func _dlg_add_opt(_text, _cb, _disabled: bool = false, _primary: bool = false, _fs: int = 15) -> void:
+		opts += 1
+
+	func _refresh_all() -> void:
+		pass
+
+	func _stat_name(_k: String) -> String:
+		return "属性"
+
+	func _bg_for_title(_t: String) -> String:
+		return "bg_room"   # 故意固定：若事件缺 bg 走了标题兜底，断言会抓到 bg_room
 
 
 func ok(cond: bool, name: String, detail: String = "") -> void:
@@ -35,6 +58,8 @@ func _initialize() -> void:
 	_test_ai_text()
 	_test_cg_frames()
 	_test_char2d_motion_contract()
+	_test_event_bg()
+	_test_pose_single_source()
 	_test_resources()
 	print("=== 结果：PASS %d / FAIL %d ===" % [passed, failed])
 	for f in fails:
@@ -120,6 +145,41 @@ func _test_save_malformed() -> void:
 	f.close()
 	ok(SaveService.read_json(p) == null, "坏 JSON 返回 null")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	# 未登记角色 id 混入 aff / undress / dual_done / visited_today / visit_count：读档过滤 + 各种查表不崩
+	var ghost_save := {
+		"v": 1, "day": 3, "ap": 2,
+		"stats": {"wu": 50},
+		"aff": {"linshuang": 60, "ghost": 99},
+		"undress": {"linshuang": 1, "ghost": 2},
+		"dual_done": {"linshuang": true, "ghost": true},
+		"visited_today": {"ghost": true},
+		"visit_count": {"ghost": 9},
+	}
+	var st3 := GameState.new()
+	st3.from_dict(JSON.parse_string(JSON.stringify(ghost_save)))
+	ok(not st3.aff.has("ghost") and not st3.undress.has("ghost") and not st3.dual_done.has("ghost"),
+		"未登记 id 不进 aff/undress/dual_done", "%s | %s | %s" % [str(st3.aff.keys()), str(st3.undress.keys()), str(st3.dual_done.keys())])
+	ok(not st3.visited_today.has("ghost") and not st3.visit_count.has("ghost"),
+		"未登记 id 不进 visited_today/visit_count", str(st3.visited_today.keys()))
+	ok(st3.tier_of("ghost") == 0 and st3.can_visit("ghost") == true and bool(st3.dual_done.get("ghost", false)) == false,
+		"按未登记 id 查好感/拜访/结契不崩（默认 0/false）")
+	ok(int(st3.stats.get("wu", -1)) == 50 and int(st3.stats.get("gen", -1)) == GameState.START_STAT,
+		"部分 stats 键缺失时其余补 START_STAT", str(st3.stats))
+	var ghost_card = Char2D.new()
+	ghost_card.set_look("ghost", "idle", 0)
+	ok(ghost_card.char_id == "linshuang", "Char2D 按未登记 id 打开角色卡回退凌霜", str(ghost_card.char_id))
+	ghost_card.free()
+	# 未登记 id 走 apply_eff / 结果播报不崩（_fmt_eff 用 .get 回退 id 本身）
+	var eff_st := GameState.new()
+	eff_st.new_game()
+	eff_st.apply_eff({"aff": {"ghost": 5, "baizhi": 2}, "stat": {"wu": 1}})
+	ok(not eff_st.aff.has("ghost") or int(eff_st.aff.get("ghost", 0)) == 0, "apply_eff 不把未登记 id 写进 aff（aff_add 默认 0）",
+		str(eff_st.aff.get("ghost", "absent")))
+	var flow_tmp = Flow.new()
+	flow_tmp.host = BgFakeHost.new()
+	var ftxt: String = flow_tmp._fmt_eff({"aff": {"ghost": 3, "baizhi": 2}, "stat": {"wu": 2}})
+	ok(ftxt.find("ghost 好感 +3") >= 0 and ftxt.find("白芷") >= 0, "_fmt_eff 遇到未登记 id 回退显示 id、登记角色仍显示中文名", ftxt)
+	flow_tmp = null
 
 
 # ------------------------------------------------------------ 3. seen_* 字符串键
@@ -410,6 +470,104 @@ func _test_char2d_motion_contract() -> void:
 
 
 # ------------------------------------------------------------ 11. 资源引用完整性
+func _test_event_bg() -> void:
+	print("[12] 事件显式 bg（夜晚 / 探索）")
+	var legal := ["bg_room", "bg_courtyard", "bg_banquet", "bg_boat", "bg_cave", "bg_practice", "bg_lantern", "bg_shop", "bg_bamboo"]
+	var miss_bg_files: Array = []
+	for b in legal:
+		if not ResourceLoader.exists("res://bg/%s.png" % b):
+			miss_bg_files.append(b)
+	ok(miss_bg_files.is_empty(), "9 张合法背景资源都存在", str(miss_bg_files))
+	# 遍历 NIGHT_MAIN / NIGHT_POOL / EXPLORE：每条必须有合法 bg
+	var evs: Array = []
+	for k in Data.NIGHT_MAIN:
+		evs.append(["NIGHT_MAIN:%s" % str(k), Data.NIGHT_MAIN[k]])
+	for i in range(Data.NIGHT_POOL.size()):
+		evs.append(["NIGHT_POOL:%d" % i, Data.NIGHT_POOL[i]])
+	for i in range(Data.EXPLORE.size()):
+		evs.append(["EXPLORE:%d" % i, Data.EXPLORE[i]])
+	ok(evs.size() == 20, "夜晚主线 10 + 夜话 6 + 探索 4 = 20 条", str(evs.size()))
+	var bad: Array = []
+	for it in evs:
+		var ev: Dictionary = it[1]
+		var bg: String = str(ev.get("bg", ""))
+		if not (bg in legal):
+			bad.append("%s(%s)" % [str(it[0]), bg])
+	ok(bad.is_empty(), "20 条事件全部带合法 bg", str(bad))
+	# 走真实 flow._present_event：改标题不改背景（事件自带 bg 优先；fake 兜底固定返回 bg_room）
+	var fake = BgFakeHost.new()
+	fake.st = GameState.new()
+	fake.st.new_game()
+	var flow = Flow.new()
+	flow.host = fake
+	var ev_a: Dictionary = (Data.NIGHT_POOL[0] as Dictionary).duplicate(true)
+	flow._present_event(ev_a, false, Callable())
+	ok(fake.got_bg == "bg_practice" and fake.opts >= 1, "剑穗事件传到弹窗的 bg = bg_practice", "%s opts=%d" % [fake.got_bg, fake.opts])
+	var ev_b: Dictionary = (Data.EXPLORE[0] as Dictionary).duplicate(true)
+	var bg_b0: String = str(ev_b.get("bg", ""))
+	ev_b["title"] = "改过的标题 · 夜宴 灯会 江心月 到期"
+	fake.got_bg = ""
+	flow._present_event(ev_b, false, Callable())
+	ok(fake.got_bg == bg_b0 and fake.got_bg != "bg_room", "改名后仍取事件自带 bg（不走标题兜底）", "%s (原 %s)" % [fake.got_bg, bg_b0])
+	var ev_c: Dictionary = (Data.NIGHT_POOL[0] as Dictionary).duplicate(true)
+	ev_c["title"] = "第 99 夜 · 夜宴 灯会"
+	fake.got_bg = ""
+	flow._present_event(ev_c, false, Callable())
+	ok(fake.got_bg == "bg_practice", "夜话事件改名后背景不变（仍 bg_practice）", str(fake.got_bg))
+	# 无 bg 的事件才走标题兜底：确认 _bg_for_title 仍保留可用
+	ok(fake._bg_for_title("夜宴") == "bg_room", "fake 兜底保持固定（证明上面没走兜底）")
+	# Data.chars art 字段（第四批删除项）不在本测试范围。
+
+
+func _test_pose_single_source() -> void:
+	print("[13] 体位 id 单一真源（dual_play.gd POSES ↔ art/pose ↔ Python 工具）")
+	var f := FileAccess.open("res://scripts/dual_play.gd", FileAccess.READ)
+	ok(f != null, "可读 scripts/dual_play.gd")
+	var src: String = f.get_as_text() if f != null else ""
+	var lines: PackedStringArray = src.split("\n")
+	var ids: Array = []
+	var in_block := false
+	var re := RegEx.new()
+	re.compile('"id"\\s*:\\s*"([A-Za-z0-9_\\-]+)"')
+	for ln in lines:
+		if not in_block:
+			if ln.begins_with("const POSES := ["):
+				in_block = true
+			continue
+		if ln.begins_with("]"):
+			break
+		var m := re.search(ln)
+		if m != null:
+			ids.append(m.get_string(1))
+	ok(ids.size() == 6, "从 POSES 区块解析出 6 个 id", str(ids))
+	for cid in ["linshuang", "baizhi", "canglan"]:
+		var missing: Array = []
+		for pid in ids:
+			if not ResourceLoader.exists("res://art/pose/%s_%s.png" % [cid, pid]):
+				missing.append(pid)
+		ok(missing.is_empty(), "%s 的 6 体位差分与 POSES id 一一对应" % cid, str(missing))
+		ok(ResourceLoader.exists("res://art/pose/%s_prelude.png" % cid), "%s 前戏差分另计存在" % cid)
+	var dir := DirAccess.open("res://art/pose")
+	var extra: Array = []
+	if dir != null:
+		for fn in dir.get_files():
+			if not fn.ends_with(".png"):
+				continue
+			var base := fn.get_basename()
+			var parts := base.split("_")
+			if parts.size() != 2 or not (parts[0] in ["linshuang", "baizhi", "canglan"]) or not (parts[1] in ids or parts[1] == "prelude"):
+				extra.append(fn)
+	ok(extra.is_empty(), "art/pose 无 POSES 之外的散图", str(extra))
+	ok(src.find("const POSE_NAMES") < 0 and src.find("const POSE_IDS") < 0 and src.find("const POSE_DESC") < 0,
+		"dual_play 已无 POSE_NAMES/IDS/DESC 平行数组")
+	for py in ["res://tools/cutout_chars.py", "res://tools/gen_pose_art.py"]:
+		var pf := FileAccess.open(py, FileAccess.READ)
+		var ptxt: String = pf.get_as_text() if pf != null else ""
+		ok(ptxt.find("load_pose_ids") >= 0 and ptxt.find('["standing", "lap"') < 0,
+			"%s 用 load_pose_ids() 解析，不再手抄体位列表" % py.get_file())
+	ok(FileAccess.file_exists("res://tools/pose_ids.py"), "tools/pose_ids.py 存在")
+
+
 func _test_resources() -> void:
 	print("[11] 运行时资源引用完整性")
 	var miss: Array = []
@@ -441,22 +599,3 @@ func _test_resources() -> void:
 			if not ResourceLoader.exists("res://art/live2d_parts/linshuang_%d/%s.png" % [u, n]):
 				pm.append("linshuang_%d/%s" % [u, n])
 	ok(pm.is_empty(), "凌霜 4 套 × 12 层部件齐全", str(pm))
-	# 事件背景字段覆盖率（提示性统计；未逐条补 bg 的见审计报告缺点 6）
-	var total := 0
-	var with_bg := 0
-	for grp in [Data.VISITS, Data.POST_DUAL_VISITS, Data.EXPLORE, Data.NIGHT_POOL]:
-		if grp is Dictionary:
-			for k in grp.keys():
-				for ev in grp[k]:
-					if ev is Dictionary:
-						total += 1
-						if str((ev as Dictionary).get("bg", "")) != "":
-							with_bg += 1
-		elif grp is Array:
-			for ev in grp:
-				if ev is Dictionary:
-					total += 1
-					if str((ev as Dictionary).get("bg", "")) != "":
-						with_bg += 1
-	print("  INFO  事件显式 bg 覆盖：%d / %d（其余走标题关键字映射）" % [with_bg, total])
-	ok(total > 0 and with_bg >= 0, "事件表可枚举（%d 条）" % total)

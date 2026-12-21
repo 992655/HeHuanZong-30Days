@@ -5,29 +5,18 @@ extends Control
 signal finished(replay: bool)
 
 const Data = preload("res://scripts/data.gd")
+const UI = preload("res://scripts/ui_kit.gd")
 const Lines = preload("res://scripts/dual_lines.gd")
 const Char2D = preload("res://scripts/char2d.gd")
 
-const W := 1152.0
-const H := 720.0
 const STAGE_X := 34.0
 const STAGE_Y := 58.0
 const STAGE_W := 476.0
 const STAGE_H := 640.0
 const VOICE_DIR := "res://voice/dual/"
-const POSE_NAMES := ["站立相拥", "怀抱坐姿", "跨坐骑乘", "侧卧缠绵", "俯身背入", "仰卧抬腿"]
-const POSE_IDS := ["standing", "lap", "cowgirl", "side", "doggy", "missionary"]
 const POSE_ART_DIR := "res://art/pose/"
 const CUT_CHAR_DIR := "res://art/cut/char/"
 const CUT_POSE_DIR := "res://art/cut/pose/"
-const POSE_DESC := [
-	"站在窗前，她背靠着你，你从身后搂住她的腰，抵着她一点点磨",
-	"把她抱坐在腿上，面对面慢慢往下沉，腿根贴得没有一丝缝",
-	"她跨坐在你身上，自己扭着腰往下坐，越坐越深，乳尖在你眼前晃",
-	"侧躺着，你从背后环住她，抬起她一条腿从侧后慢慢送进去",
-	"她低着头趴在床沿，腰塌下去、臀抬起来，你扶着她的腰从后面整根没入",
-	"她仰躺着，腿被架到你肩上，整个人被压到最深的地方",
-]
 # 抽送档位：0 停手，1 慢，2 稳，3 快，4 狂
 const AROUSAL_START := 18.0
 const AROUSAL_CLIMAX := 26.0
@@ -42,12 +31,18 @@ const PUMP_LEVELS := [
 
 # 体位：POV 差分图（art/pose/<id>_<pose>.png）按同一套节拍缩放/轻摆；没有差分图时退回立绘取景
 const POSES := [
-	{"zoom": 1.00, "cx": 0.50, "cy": 0.42, "rot": 0.00, "flip": false, "amp": 4.0, "bpm": 72.0},
-	{"zoom": 1.14, "cx": 0.50, "cy": 0.40, "rot": 0.00, "flip": false, "amp": 6.0, "bpm": 86.0},
-	{"zoom": 1.30, "cx": 0.50, "cy": 0.38, "rot": 0.00, "flip": false, "amp": 10.0, "bpm": 104.0},
-	{"zoom": 1.24, "cx": 0.50, "cy": 0.46, "rot": -0.15, "flip": false, "amp": 7.0, "bpm": 92.0},
-	{"zoom": 1.34, "cx": 0.50, "cy": 0.50, "rot": 0.05, "flip": true, "amp": 11.0, "bpm": 120.0},
-	{"zoom": 1.28, "cx": 0.50, "cy": 0.55, "rot": 0.11, "flip": false, "amp": 9.0, "bpm": 110.0},
+	{"id": "standing", "name": "站立相拥", "desc": "站在窗前，她背靠着你，你从身后搂住她的腰，抵着她一点点磨",
+		"zoom": 1.00, "cx": 0.50, "cy": 0.42, "rot": 0.00, "flip": false, "amp": 4.0, "bpm": 72.0},
+	{"id": "lap", "name": "怀抱坐姿", "desc": "把她抱坐在腿上，面对面慢慢往下沉，腿根贴得没有一丝缝",
+		"zoom": 1.14, "cx": 0.50, "cy": 0.40, "rot": 0.00, "flip": false, "amp": 6.0, "bpm": 86.0},
+	{"id": "cowgirl", "name": "跨坐骑乘", "desc": "她跨坐在你身上，自己扭着腰往下坐，越坐越深，乳尖在你眼前晃",
+		"zoom": 1.30, "cx": 0.50, "cy": 0.38, "rot": 0.00, "flip": false, "amp": 10.0, "bpm": 104.0},
+	{"id": "side", "name": "侧卧缠绵", "desc": "侧躺着，你从背后环住她，抬起她一条腿从侧后慢慢送进去",
+		"zoom": 1.24, "cx": 0.50, "cy": 0.46, "rot": -0.15, "flip": false, "amp": 7.0, "bpm": 92.0},
+	{"id": "doggy", "name": "俯身背入", "desc": "她低着头趴在床沿，腰塌下去、臀抬起来，你扶着她的腰从后面整根没入",
+		"zoom": 1.34, "cx": 0.50, "cy": 0.50, "rot": 0.05, "flip": true, "amp": 11.0, "bpm": 120.0},
+	{"id": "missionary", "name": "仰卧抬腿", "desc": "她仰躺着，腿被架到你肩上，整个人被压到最深的地方",
+		"zoom": 1.28, "cx": 0.50, "cy": 0.55, "rot": 0.11, "flip": false, "amp": 9.0, "bpm": 110.0},
 ]
 
 const ACTIONS := [
@@ -71,7 +66,6 @@ const ACTIONS := [
 		"details": ["前穴含着你抽送，后穴被一指一节慢慢开拓，两边一起被填满", "你在前面慢慢磨，后面又探进去一根，前后都塞得满满的，她话都说不成句"]},
 ]
 
-const UNDRESS_NAMES := ["正装", "外袍褪下", "素白中衣", "薄纱寝衣"]
 
 
 class FxLayer extends Control:
@@ -205,7 +199,7 @@ var btn_skip: Button = null
 
 
 func _ready() -> void:
-	size = Vector2(W, H)
+	size = Vector2(UI.W, UI.H)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	for a in ACTIONS:
 		_action_map[str(a["id"])] = a
@@ -216,14 +210,14 @@ func _ready() -> void:
 func _build() -> void:
 	var dim := ColorRect.new()
 	dim.position = Vector2.ZERO
-	dim.size = Vector2(W, H)
+	dim.size = Vector2(UI.W, UI.H)
 	dim.color = Color(0.02, 0.02, 0.05, 0.94)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 
 	bg_cg = TextureRect.new()
 	bg_cg.position = Vector2.ZERO
-	bg_cg.size = Vector2(W, H)
+	bg_cg.size = Vector2(UI.W, UI.H)
 	bg_cg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg_cg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg_cg.modulate = Color(1, 1, 1, 0.16)
@@ -375,7 +369,7 @@ func _build() -> void:
 
 	fx = FxLayer.new()
 	fx.position = Vector2.ZERO
-	fx.size = Vector2(W, H)
+	fx.size = Vector2(UI.W, UI.H)
 	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fx)
 
@@ -523,7 +517,7 @@ func _update_pose_transform() -> void:
 
 
 func _pose_tex_get() -> Texture2D:
-	var key: String = "%s_%s" % [char_id, POSE_IDS[pose_idx]]
+	var key: String = "%s_%s" % [char_id, str(POSES[pose_idx]["id"])]
 	if not _pose_tex.has(key):
 		var cut_path: String = "%s%s_fg.png" % [CUT_POSE_DIR, key]
 		var path: String = cut_path if ResourceLoader.exists(cut_path) else "%s%s.png" % [POSE_ART_DIR, key]
@@ -560,7 +554,7 @@ func _update_pose_visual() -> void:
 		pose_img.texture = tex
 		pose_img.visible = true
 		if pose_bg != null:
-			var pbp: String = "%s%s_%s_bg.png" % [CUT_POSE_DIR, char_id, POSE_IDS[pose_idx]]
+			var pbp: String = "%s%s_%s_bg.png" % [CUT_POSE_DIR, char_id, str(POSES[pose_idx]["id"])]
 			var pbt: Texture2D = _layer_tex_get(pbp) if ResourceLoader.exists(pbp) else null
 			pose_bg.texture = pbt
 			pose_bg.visible = pbt != null
@@ -749,7 +743,7 @@ func _strip() -> void:
 	if main != null:
 		main.st.undress[char_id] = und
 	portrait.set_look(char_id, "shy", und)
-	detail_lbl.text = "◈ 衣装：" + UNDRESS_NAMES[und]
+	detail_lbl.text = "◈ 衣装：" + Data.UNDRESS_NAMES[und]
 	_sync_gates()
 	_update_pose_visual()
 	_refresh_ui()
@@ -796,11 +790,12 @@ func _sync_gates() -> void:
 
 func _pose_step(dir: int) -> void:
 	pose_idx = (pose_idx + dir + POSES.size()) % POSES.size()
-	detail_lbl.text = "◈ 体位：%s（第 %d 式）" % [POSE_NAMES[pose_idx], pose_idx + 1]
+	var pz: Dictionary = POSES[pose_idx]
+	detail_lbl.text = "◈ 体位：%s（第 %d 式）" % [str(pz["name"]), pose_idx + 1]
 	if say_name != null:
-		say_name.text = "体位 · " + POSE_NAMES[pose_idx]
+		say_name.text = "体位 · " + str(pz["name"])
 	if say_lbl != null:
-		say_lbl.text = str(POSE_DESC[pose_idx])
+		say_lbl.text = str(pz["desc"])
 	_update_pose_visual()
 	_refresh_ui()
 
@@ -896,7 +891,7 @@ func _refresh_ui() -> void:
 	if title_lbl != null:
 		title_lbl.text = "双修互动 · " + char_name
 	if sub_lbl != null:
-		sub_lbl.text = "衣装：%s ｜ 体位：%s ｜ 抽送：%s ｜ 已高潮 %d 次%s" % [UNDRESS_NAMES[und], POSE_NAMES[pose_idx], str(PUMP_LEVELS[pump_level]["name"]), climax_count, " ｜ 重温" if replay_mode else ""]
+		sub_lbl.text = "衣装：%s ｜ 体位：%s ｜ 抽送：%s ｜ 已高潮 %d 次%s" % [Data.UNDRESS_NAMES[und], str(POSES[pose_idx]["name"]), str(PUMP_LEVELS[pump_level]["name"]), climax_count, " ｜ 重温" if replay_mode else ""]
 	var can_p: bool = _can_pump()
 	for i in range(speed_btns.size()):
 		var sb: Button = speed_btns[i]
@@ -906,7 +901,7 @@ func _refresh_ui() -> void:
 		bar.value = clampf(arousal / 100.0, 0.0, 1.0)
 		bar.queue_redraw()
 	if pose_lbl != null:
-		pose_lbl.text = "第 %d / %d 式 ｜ %s" % [pose_idx + 1, POSES.size(), POSE_NAMES[pose_idx]]
+		pose_lbl.text = "第 %d / %d 式 ｜ %s" % [pose_idx + 1, POSES.size(), str(POSES[pose_idx]["name"])]
 	for aid in action_btns.keys():
 		var b: Button = action_btns[aid]
 		b.disabled = not _can_do(_action_map[aid])

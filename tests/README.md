@@ -8,7 +8,7 @@ tests\run_tests.cmd
 Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/run_tests.gd
 ```
 
-退出码 0 = 全通过；1 = 有失败（末尾打印失败项列表）。当前 104 项，覆盖：
+退出码 0 = 全通过；1 = 有失败（末尾打印失败项列表）。当前 130 项，覆盖：
 
 | # | 测试 | 对应审计项 |
 |---|---|---|
@@ -22,9 +22,11 @@ Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/run
 | 8 | AI think 清洗（闭合/截断/正文含 `<`/💭>） | 缺点 5-6 |
 | 9 | CG 5×2 图集帧索引 + 11 条 strip × 4 角色 4480×1024 | 缺点 5-6 |
 | 10 | Char2D 2.5D 动效契约（无 TIME、无高频波、角色系数、mipmaps） | 2.5D 方案 P0 |
-| 11 | 立绘 18 + 分层差分 36 + 语音 57 + 凌霜部件 12×4；事件 bg 覆盖率统计 | 缺点 5-7 / 缺点 6 |
+| 11 | 立绘 18 + 分层差分 36 + 语音 57 + 凌霜部件 12×4 | 缺点 5-7 |
+| 12 | 事件显式 bg：NIGHT_MAIN 10 + NIGHT_POOL 6 + EXPLORE 4 每条合法；经 flow._present_event 改名不改背景 | 第三批 3.3 |
+| 13 | 体位 id 单一真源：dual_play POSES ↔ 3 角色×6 体位差分 / prelude；Python 工具用 load_pose_ids | 第三批 3.4 |
 
-## 第二批：新模块冒烟 `tests/smoke_main.gd`（独立 65 项）
+## 第二批：新模块冒烟 `tests/smoke_main.gd`（独立 67 项）
 
 ```bat
 Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/smoke_main.gd
@@ -40,3 +42,5 @@ Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/smo
 
 变异自测（2026-12-21）：临时把 `live2d_model.gd` 的 `supports()` 改成只认 `nobody` → smoke 退出码 1、报
 `supports(linshuang)==true` 等 15 项 FAIL；改回后 65 PASS / 0 FAIL（未提交坏状态）。
+第三批追加：旧档读入后 `_open_char_view_for("ghost")` 回退凌霜、`_open_char_view_for("baizhi")` 标题/副标题刷新（+2 项 → 67 项）。
+畸形存档幽灵 id（aff/undress/dual_done/visited_today/visit_count 混入 `ghost`）的读档过滤与查表默认值断言在 `run_tests.gd` 第 [2] 节。

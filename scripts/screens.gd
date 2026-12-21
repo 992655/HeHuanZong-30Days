@@ -7,8 +7,6 @@ const Data = preload("res://scripts/data.gd")
 const Char2D = preload("res://scripts/char2d.gd")
 const SaveService = preload("res://scripts/save_service.gd")
 
-const W := 1152.0
-const H := 720.0
 const GOLD := Color("#e8c877")
 
 var host = null
@@ -106,9 +104,9 @@ func _open_gallery() -> void:
 		var tier: int = host.st.tier_of(id)
 		UI.label(card, 166, 4, 210, 26, "%s" % c["name"], 19, Color(str(c["color"])))
 		UI.label(card, 166, 30, 210, 18, str(c["title"]), 12, Color(1, 1, 1, 0.6))
-		UI.label(card, 166, 48, 210, 20, "好感 %d · %s" % [int(host.st.aff[id]), Data.TIER_NAMES[tier]], 13, GOLD)
+		UI.label(card, 166, 48, 210, 20, "好感 %d · %s" % [int(host.st.aff.get(id, 0)), Data.TIER_NAMES[tier]], 13, GOLD)
 		var bar := UI.bar(card, 166, 70, 206, 7, Color(str(c["color"])))
-		bar.value = int(host.st.aff[id])
+		bar.value = int(host.st.aff.get(id, 0))
 		var line := UI.label(card, 166, 80, 210, 44, str(c["tier_line"][tier]), 12, Color("#ffe9c8"))
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.vertical_alignment = VERTICAL_ALIGNMENT_TOP

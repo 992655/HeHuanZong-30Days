@@ -53,7 +53,8 @@ LAMA = os.path.join(COMFYUI_ROOT, "models", "background_removal", "big-lama", "l
 SAM_CKPT = os.path.join(COMFYUI_ROOT, "models", "sams", "sam_vit_b_01ec64.pth")
 
 CHARS = ["linshuang", "baizhi", "canglan", "youji", "xiaoman"]
-POSE_IDS = ["standing", "lap", "cowgirl", "side", "doggy", "missionary"]
+from pose_ids import load_pose_ids  # 体位 id 单一真源：scripts/dual_play.gd 的 POSES（不再手抄）
+POSE_IDS = load_pose_ids()
 
 BG_CHAR = {
     "linshuang": "outdoors, snowy mountain landscape at night, huge full moon, starry sky, frost mist, "
@@ -385,6 +386,7 @@ def save_pair(group, base, rgb, alpha, bg):
 
 
 def do_post():
+    produced = 0
     for g, b, p, cid in items():
         if g == "full":
             continue
@@ -402,6 +404,7 @@ def do_post():
         soft = soft_mask(mp)[..., None]
         bg = np.clip(src.astype(np.float32) * (1 - soft) + gen.astype(np.float32) * soft, 0, 255).astype(np.uint8)
         save_pair(g, b, src, alpha, bg)
+        produced += 1
         print("[post] %s/%s" % (g, b), flush=True)
 
     # full：由 char/<cid>_0 的 alpha/bg 放大 2x，洞外贴回 1728 原图像素
@@ -423,8 +426,12 @@ def do_post():
         bgup = np.asarray(bg0.resize((w, h), Image.LANCZOS), dtype=np.float32)
         bg = np.clip(src.astype(np.float32) * (1 - soft) + bgup * soft, 0, 255).astype(np.uint8)
         save_pair("full", cid, src, alpha, bg)
+        produced += 1
         print("[post] full/%s" % cid, flush=True)
 
+    if produced == 0:
+        print("[post][skip] 本轮没有任何成品产出（全部缺原图/缓存），跳过预览；先跑 mask/inpaint 或检查缓存", flush=True)
+        return
     make_previews()
 
 
@@ -439,9 +446,15 @@ def checker_canvas(size_w, size_h, cell=18, c1=232, c2=196):
 
 
 def pair_tile(group, base, tw):
-    """左背景、右人物（棋盘底）拼成一张 tile"""
-    bg = Image.open(os.path.join(OUT, group, base + "_bg.png")).convert("RGB")
-    fg = Image.open(os.path.join(OUT, group, base + "_fg.png")).convert("RGBA")
+    """左背景、右人物（棋盘底）拼成一张 tile；缺 _fg 或 _bg 任一返回 None 并打印 [tile][skip]"""
+    bg_p = os.path.join(OUT, group, base + "_bg.png")
+    fg_p = os.path.join(OUT, group, base + "_fg.png")
+    missing = [os.path.basename(x) for x in (bg_p, fg_p) if not os.path.exists(x)]
+    if missing:
+        print("[tile][skip] %s/%s 缺 %s" % (group, base, "/".join(missing)), flush=True)
+        return None
+    bg = Image.open(bg_p).convert("RGB")
+    fg = Image.open(fg_p).convert("RGBA")
     w, h = bg.size
     th = int(round(tw * h / w))
     bg_t = bg.resize((tw, th), Image.LANCZOS)
@@ -456,7 +469,11 @@ def pair_tile(group, base, tw):
 
 def make_sheet(group, out_name, cols, tw):
     its = [(g, b) for g, b, _, _ in items() if g == group]
-    tiles = [pair_tile(g, b, tw) for g, b in its if os.path.exists(os.path.join(OUT, g, b + "_fg.png"))]
+    tiles = []
+    for g, b in its:
+        t = pair_tile(g, b, tw)
+        if t is not None:
+            tiles.append(t)
     if not tiles:
         print("[sheet][skip] %s 分组没有可用的 _fg/_bg 成品" % group, flush=True)
         return
@@ -485,16 +502,29 @@ def _uri(img, fmt, w=520, **kw):
 def make_html():
     groups = {"char": "立绘（18）", "pose": "体位差分（18）", "full": "高清原图（5）"}
     data = []
+    skipped = 0
     for k, (g, b, p, cid) in enumerate(items()):
+        bg_p = os.path.join(OUT, g, b + "_bg.png")
+        fg_p = os.path.join(OUT, g, b + "_fg.png")
+        missing = [os.path.basename(x) for x in (p, bg_p, fg_p) if not os.path.exists(x)]
+        if missing:
+            skipped += 1
+            print("[html][skip] %s/%s 缺 %s" % (g, b, "/".join(missing)), flush=True)
+            continue
         orig = Image.open(p).convert("RGB")
-        bg = Image.open(os.path.join(OUT, g, b + "_bg.png")).convert("RGB")
-        fg = Image.open(os.path.join(OUT, g, b + "_fg.png")).convert("RGBA")
+        bg = Image.open(bg_p).convert("RGB")
+        fg = Image.open(fg_p).convert("RGBA")
         data.append({"g": g, "b": b, "cid": cid,
                      "src": _uri(orig, "JPEG", 400, quality=78),
                      "bg": _uri(bg, "JPEG", 400, quality=78),
                      "fg": _uri(fg, "WEBP", 400, quality=74, method=4)})
         if k % 8 == 0:
             print("[html] encode", k, flush=True)
+    if not data:
+        print("[html][skip] 没有任何可用成品（原图/_bg/_fg），跳过层分离预览.html 生成", flush=True)
+        return
+    if skipped:
+        print("[html] 跳过 %d 项缺图条目，实际写入 %d 项" % (skipped, len(data)), flush=True)
     title = {"linshuang": "凌霜", "baizhi": "白芷", "canglan": "沧澜", "youji": "幽姬", "xiaoman": "小满"}
     html = """<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>合欢宗 · 女主分层抠图</title>

@@ -4,8 +4,8 @@ extends Control
 
 const UI = preload("res://scripts/ui_kit.gd")
 
-const W := 1152.0
-const H := 720.0
+# 动态 CG 图集布局（一处集中）：5×2=10 帧/条（FLIP_PER=FLIP_COLS*FLIP_ROWS），11 条共 106 帧；
+# 与 cg/video/<id>/strip_XX.jpg 及图集尺寸（FLIP_W×FLIP_H）对应，改图集时同步改这里并跑 run_tests 的 CG 用例。
 const FLIP_FPS := 24.0
 const FLIP_W := 896.0
 const FLIP_H := 512.0
@@ -34,7 +34,7 @@ var _atlas: AtlasTexture = null
 func setup(host_ref: Node) -> void:
 	host = host_ref
 	position = Vector2.ZERO
-	size = Vector2(W, H)
+	size = Vector2(UI.W, UI.H)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_build()
@@ -43,15 +43,15 @@ func setup(host_ref: Node) -> void:
 func _build() -> void:
 	image_rect = TextureRect.new()
 	image_rect.position = Vector2.ZERO
-	image_rect.size = Vector2(W, H)
+	image_rect.size = Vector2(UI.W, UI.H)
 	image_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	image_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	image_rect.pivot_offset = Vector2(W * 0.5, H * 0.5)
+	image_rect.pivot_offset = Vector2(UI.W * 0.5, UI.H * 0.5)
 	add_child(image_rect)
 	var top_shade := ColorRect.new()
 	top_shade.position = Vector2.ZERO
-	top_shade.size = Vector2(W, 64)
+	top_shade.size = Vector2(UI.W, 64)
 	top_shade.color = Color(0, 0, 0, 0.30)
 	top_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top_shade)

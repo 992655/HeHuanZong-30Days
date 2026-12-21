@@ -11,8 +11,6 @@ const Char2D = preload("res://scripts/char2d.gd")
 const DualPlay = preload("res://scripts/dual_play.gd")
 const UI = preload("res://scripts/ui_kit.gd")
 
-const W := 1152.0
-const H := 720.0
 
 const CHAR_BG := {"linshuang": "bg_practice", "baizhi": "bg_shop", "xiaoman": "bg_bamboo", "canglan": "bg_boat"}
 const DUAL_CG := {"linshuang": "cg_dual_linshuang", "baizhi": "cg_dual_baizhi", "xiaoman": "cg_dual_xiaoman", "canglan": "cg_dual_canglan"}
@@ -30,7 +28,7 @@ func _fmt_eff(eff: Dictionary) -> String:
 		for k in eff["aff"]:
 			var v: int = int(eff["aff"][k])
 			if v != 0:
-				parts.append("%s 好感 %+d" % [Data.CHARS[k]["name"], v])
+				parts.append("%s 好感 %+d" % [_char_name(k), v])
 	if eff.has("stat"):
 		for k in eff["stat"]:
 			var v2: int = int(eff["stat"][k])
@@ -55,9 +53,9 @@ func _apply_and_report(eff: Dictionary, extra: String = "") -> String:
 		for k in eff["aff"]:
 			var v: int = int(eff["aff"][k])
 			if v != 0:
-				parts.append("%s 好感 %+d" % [Data.CHARS[k]["name"], v])
-			if host.st.tier_of(k) > int(before[k]):
-				parts.append("♥ 与%s的关系 → %s" % [Data.CHARS[k]["name"], Data.TIER_NAMES[host.st.tier_of(k)]])
+				parts.append("%s 好感 %+d" % [_char_name(k), v])
+			if host.st.tier_of(k) > int(before.get(k, 0)):
+				parts.append("♥ 与%s的关系 → %s" % [_char_name(k), Data.TIER_NAMES[host.st.tier_of(k)]])
 				if host.st.tier_of(k) == 4 and not host.st.dual_done.get(k, false):
 					parts.append("（下次拜访她即可结同心契·双修）")
 	if eff.has("stat"):
@@ -70,6 +68,12 @@ func _apply_and_report(eff: Dictionary, extra: String = "") -> String:
 	if extra != "":
 		parts.append(extra)
 	return "  ".join(parts)
+
+func _char_name(id: String) -> String:
+	## 角色名查表：eff/存档里出现未登记角色 id 时回退为 id 本身，不崩
+	var c: Dictionary = Data.CHARS.get(id, {})
+	return str(c.get("name", id))
+
 
 # ============================================================ 开局 / 事件通用
 
@@ -189,13 +193,13 @@ func _open_visit_menu() -> void:
 		return
 	host._open_dlg("拜访道侣", "选择今日拜访的人（每位道侣每天只能拜访一次）", "")
 	for id in Data.CHAR_ORDER:
-		var c: Dictionary = Data.CHARS[id]
+		var c: Dictionary = Data.CHARS.get(id, {})
 		var visited: bool = host.st.visited_today.get(id, false)
 		var ok: bool = host.st.can_visit(id) and not visited
-		var label := "%s · %s  ｜ 好感 %d（%s） ｜ 偏爱 %s" % [c["name"], c["title"], int(host.st.aff[id]), Data.TIER_NAMES[host.st.tier_of(id)], c["fav_name"]]
+		var label := "%s · %s  ｜ 好感 %d（%s） ｜ 偏爱 %s" % [c.get("name", id), c.get("title", ""), int(host.st.aff.get(id, 0)), Data.TIER_NAMES[host.st.tier_of(id)], c.get("fav_name", "")]
 		if visited:
 			label += "  ｜ 今日已拜访"
-		elif int(host.st.aff[id]) >= 80 and not host.st.dual_done.get(id, false):
+		elif int(host.st.aff.get(id, 0)) >= 80 and not host.st.dual_done.get(id, false):
 			label += "  ｜ ♥ 可结同心契（双修）"
 		host._dlg_add_opt(label, _visit_char.bind(id), not ok, false, 14)
 	host._dlg_add_opt("算了，再想想", host._close_dlg, false, false, 14)
@@ -214,14 +218,15 @@ func _visit_char(id: String) -> void:
 		return
 	# 普通拜访
 	var ev: Dictionary = res["ev"]
-	host._open_dlg("拜访 · " + str(Data.CHARS[id]["name"]), str(Data.CHARS[id]["title"]), str(ev["text"]), str(CHAR_BG.get(id, "bg_room")))
+	var c_vis: Dictionary = Data.CHARS.get(id, {})
+	host._open_dlg("拜访 · " + str(c_vis.get("name", id)), str(c_vis.get("title", "")), str(ev.get("text", "")), str(CHAR_BG.get(id, "bg_room")))
 	for i in range(ev["opts"].size()):
 		var opt: Dictionary = ev["opts"][i]
 		var ok: bool = true
 		var label: String = str(opt["text"])
 		if opt.has("need"):
 			var n: Array = opt["need"]
-			ok = int(host.st.stats[n[0]]) >= int(n[1])
+			ok = int(host.st.stats.get(n[0], 0)) >= int(n[1])
 			label += "    【%s≥%d %s】" % [host._stat_name(n[0]), int(n[1]), "✓" if ok else "✗"]
 		host._dlg_add_opt(label, _on_visit_opt.bind(id, opt, label), not ok, i == 0)
 
@@ -272,7 +277,7 @@ func _open_dual_play(id: String, replay: bool) -> void:
 		host.dual_play.queue_free()
 		host.dual_play = null
 	host.dual_play = DualPlay.new()
-	host.dual_play.size = Vector2(W, H)
+	host.dual_play.size = Vector2(UI.W, UI.H)
 	host.ui.add_child(host.dual_play)
 	host.dual_play.finished.connect(_on_dual_play_finished)
 	if host.audio != null:
@@ -293,7 +298,7 @@ func _on_dual_play_finished(replay: bool) -> void:
 		host._pet_refresh()
 		host._save_slot("auto", true)
 	else:
-		_dual_continue(id, str(Data.DUAL[id].get("result", "")))
+		_dual_continue(id, str(Data.DUAL.get(id, {}).get("result", "")))
 
 
 func _open_dual_replay() -> void:
@@ -307,10 +312,10 @@ func _open_dual_replay() -> void:
 func _dual_continue(id: String, result_text: String) -> void:
 	var eff := {"aff": {id: 8}}
 	var report: String = _apply_and_report(eff, "同心契已结")
-	host.st.add_log("【双修·%s】同心契初成。" % Data.CHARS[id]["name"])
+	host.st.add_log("【双修·%s】同心契初成。" % _char_name(id))
 	host._refresh_all()
 	host._save_slot("auto", true)
-	host._open_cg(str(DUAL_CG.get(id, "")), "双修 · " + str(Data.CHARS[id]["name"]) + " · 同心契", "同心契 · 初成", result_text + "\n\n" + report)
+	host._open_cg(str(DUAL_CG.get(id, "")), "双修 · " + _char_name(id) + " · 同心契", "同心契 · 初成", result_text + "\n\n" + report)
 	host.cg_view.set_detail("◈ 余韵：" + str(Data.DUAL_RESULT_DETAIL.get(id, "")))
 	host.cg_view.set_body_size(1024, 170)
 	host._cg_add_opt("继续 ▸", host._close_cg_and_refresh, true)
@@ -322,10 +327,10 @@ func _on_visit_opt(id: String, opt: Dictionary, label: String) -> void:
 		if opt.has("bonus") and opt.has("bonus_val"):
 			eff["stat"] = {str(opt["bonus"]): int(opt["bonus_val"])}
 	var report: String = _apply_and_report(eff)
-	host.st.add_log("【拜访·%s】%s　→ %s" % [Data.CHARS[id]["name"], label.strip_edges(), report])
+	host.st.add_log("【拜访·%s】%s　→ %s" % [_char_name(id), label.strip_edges(), report])
 	host._refresh_all()
 	host._save_slot("auto", true)
-	host._show_result("拜访 · " + str(Data.CHARS[id]["name"]), "", str(opt["result"]) + "\n\n" + report, host._noop)
+	host._show_result("拜访 · " + _char_name(id), "", str(opt.get("result", "")) + "\n\n" + report, host._noop)
 
 # ============================================================ 行动：秘境
 func _do_explore() -> void:
@@ -402,11 +407,11 @@ func _show_ending() -> void:
 	var summary := "\n—— 三十日结算 ——\n"
 	var st_parts: Array = []
 	for s in Data.STATS:
-		st_parts.append("%s %d" % [s[1], int(host.st.stats[s[0]])])
+		st_parts.append("%s %d" % [s[1], int(host.st.stats.get(s[0], 0))])
 	summary += "  ".join(st_parts) + "\n"
 	var aff_parts: Array = []
 	for id in Data.CHAR_ORDER:
-		aff_parts.append("%s %d" % [Data.CHARS[id]["name"], int(host.st.aff[id])])
+		aff_parts.append("%s %d" % [_char_name(id), int(host.st.aff.get(id, 0))])
 	summary += "  ".join(aff_parts) + "  ｜ 妖丹线索 %d/6" % host.st.mystery
 	host.st.add_log("【结局】" + str(ed["title"]))
 	host._open_cg(str(ENDING_CG.get(host.st.ending, "cg_end_burst")), str(ed["title"]), "第三十天 · 终", str(ed["text"]) + summary)

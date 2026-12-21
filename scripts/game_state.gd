@@ -40,6 +40,8 @@ func new_game() -> void:
 	visited_today = {}
 	visit_count = {}
 	dual_done = {}
+	for c in Data.CHAR_ORDER:
+		dual_done[c] = false
 	undress = {}
 	for c in Data.CHAR_ORDER:
 		undress[c] = 0
@@ -59,9 +61,13 @@ func add_log(t: String) -> void:
 		log_lines.pop_front()
 
 func stat_add(k: String, v: int) -> void:
+	if not stats.has(k):
+		return   # 未登记属性键直接忽略（外部 eff 兜底）
 	stats[k] = clampi(int(stats[k]) + v, 0, STAT_CAP)
 
 func aff_add(id: String, v: int) -> void:
+	if not aff.has(id):
+		return   # 未登记角色 id 直接忽略（外部 eff 兜底）
 	aff[id] = clampi(int(aff[id]) + v, 0, AFF_CAP)
 
 func tier_of(id: String) -> int:
@@ -78,14 +84,14 @@ func days_left() -> int:
 func best_heroine() -> String:
 	var best := Data.CHAR_ORDER[0]
 	for id in Data.CHAR_ORDER:
-		if int(aff[id]) > int(aff[best]):
+		if int(aff.get(id, 0)) > int(aff.get(best, 0)):
 			best = id
 	return best
 
 func best_aff() -> int:
 	var m := 0
 	for id in Data.CHAR_ORDER:
-		m = maxi(m, int(aff[id]))
+		m = maxi(m, int(aff.get(id, 0)))
 	return m
 
 func can_visit(id: String) -> bool:
@@ -97,9 +103,9 @@ func use_visit(id: String) -> Dictionary:
 	ap -= 1
 	var cnt: int = int(visit_count.get(id, 0))
 	visit_count[id] = cnt + 1
-	if int(aff[id]) >= 80 and not dual_done.get(id, false):
+	if int(aff.get(id, 0)) >= 80 and not dual_done.get(id, false):
 		dual_done[id] = true
-		var d: Dictionary = Data.DUAL[id]
+		var d: Dictionary = Data.DUAL.get(id, {})
 		return {"kind": "dual", "char": id, "dual": d}
 	# 已结同心契：先走结契后的专属拜访对话（有内容就不重复旧池）
 	if dual_done.get(id, false):
@@ -107,7 +113,7 @@ func use_visit(id: String) -> Dictionary:
 		if not post.is_empty():
 			var evp: Dictionary = post[cnt % post.size()]
 			return {"kind": "visit", "char": id, "ev": evp}
-	var pool: Array = Data.VISITS[id]
+	var pool: Array = Data.VISITS.get(id, [])
 	var ev: Dictionary = pool[cnt % pool.size()]
 	return {"kind": "visit", "char": id, "ev": ev}
 
@@ -176,11 +182,11 @@ func finish_day() -> void:
 func finish_game() -> void:
 	finished = true
 	var best := best_heroine()
-	if mystery >= 6 and int(stats["shi"]) >= 70 and int(stats["fu"]) >= 65:
+	if mystery >= 6 and int(stats.get("shi", 0)) >= 70 and int(stats.get("fu", 0)) >= 65:
 		ending = "subdue"
-	elif int(stats["wu"]) >= 80 and int(stats["shi"]) >= 80 and int(stats["gen"]) >= 70:
+	elif int(stats.get("wu", 0)) >= 80 and int(stats.get("shi", 0)) >= 80 and int(stats.get("gen", 0)) >= 70:
 		ending = "ascend"
-	elif int(aff[best]) >= 80:
+	elif int(aff.get(best, 0)) >= 80:
 		ending = "love_" + best
 	else:
 		ending = "burst"
@@ -224,9 +230,22 @@ func from_dict(d: Dictionary) -> void:
 	for c in Data.CHAR_ORDER:
 		aff[c] = clampi(int(a_raw.get(c, 0)), 0, AFF_CAP)
 	mystery = clampi(int(d.get("mystery", 0)), 0, 6)
-	visited_today = _as_dict(d.get("visited_today", {})).duplicate()
-	visit_count = _as_dict(d.get("visit_count", {})).duplicate()
-	dual_done = _as_dict(d.get("dual_done", {})).duplicate()
+	# 外部输入（存档）只收登记角色 id（CHAR_ORDER + 幽姬），未登记/幽灵键直接丢弃
+	var known_ids: Array = Data.CHAR_ORDER + ["youji"]
+	var vt_raw: Dictionary = _as_dict(d.get("visited_today", {}))
+	visited_today = {}
+	for c in known_ids:
+		if vt_raw.has(c):
+			visited_today[c] = bool(vt_raw[c])
+	var vc_raw: Dictionary = _as_dict(d.get("visit_count", {}))
+	visit_count = {}
+	for c in known_ids:
+		if vc_raw.has(c):
+			visit_count[c] = int(vc_raw[c])
+	var dd_raw: Dictionary = _as_dict(d.get("dual_done", {}))
+	dual_done = {}
+	for c in Data.CHAR_ORDER:
+		dual_done[c] = bool(dd_raw.get(c, false))
 	undress = {}
 	var ud_raw: Dictionary = _as_dict(d.get("undress", {}))
 	for c in Data.CHAR_ORDER:

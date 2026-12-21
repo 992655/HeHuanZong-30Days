@@ -7,8 +7,6 @@ const Data = preload("res://scripts/data.gd")
 const GameState = preload("res://scripts/game_state.gd")
 const Char2D = preload("res://scripts/char2d.gd")
 
-const W := 1152.0
-const H := 720.0
 const GOLD := Color("#e8c877")
 const BG_PANEL := Color(0.07, 0.07, 0.14, 0.90)
 const BG_PANEL2 := Color(0.09, 0.08, 0.17, 0.94)
@@ -17,21 +15,21 @@ const BG_PANEL2 := Color(0.09, 0.08, 0.17, 0.94)
 # ============================================================ 主界面
 static func build(host) -> void:
 	var bg_layer: Control = UI.BgLayer.new()
-	bg_layer.set("W", W)
-	bg_layer.set("H", H)
-	bg_layer.size = Vector2(W, H)
+	bg_layer.set("W", UI.W)
+	bg_layer.set("H", UI.H)
+	bg_layer.size = Vector2(UI.W, UI.H)
 	bg_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.add_child(bg_layer)
 	host.set("bg_layer", bg_layer)
 
 	var ui := Control.new()
-	ui.size = Vector2(W, H)
+	ui.size = Vector2(UI.W, UI.H)
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.add_child(ui)
 	host.set("ui", ui)
 
 	# ---- 顶栏 ----
-	var top := UI.panel(ui, 12, 8, W - 24, 48, Color(0.06, 0.06, 0.13, 0.86))
+	var top := UI.panel(ui, 12, 8, UI.W - 24, 48, Color(0.06, 0.06, 0.13, 0.86))
 	host.set("lbl_day", UI.label(top, 14, 6, 190, 36, "第 1 / 30 天", 19, GOLD))
 	host.set("lbl_count", UI.label(top, 196, 6, 240, 36, "距爆体 30 天", 17, Color("#ff9a8a")))
 	host.set("lbl_ap", UI.label(top, 430, 6, 230, 36, "行动点 ●●●", 16, Color("#9fe8ff")))
@@ -130,7 +128,7 @@ static func build(host) -> void:
 	plate_line.name = "Line"
 
 	# ---- 底部行动栏 ----
-	var bar := UI.panel(ui, 12, 632, W - 24, 76, Color(0.05, 0.05, 0.12, 0.92))
+	var bar := UI.panel(ui, 12, 632, UI.W - 24, 76, Color(0.05, 0.05, 0.12, 0.92))
 	var acts := [
 		["dodge", "御剑修行 · 根骨身法", func(): host._start_mini("dodge")],
 		["alchemy", "丹房炼丹 · 悟性福缘", func(): host._start_mini("alchemy")],
@@ -163,14 +161,14 @@ static func build(host) -> void:
 	var dlg_dim := ColorRect.new()
 	dlg_dim.color = Color(0, 0, 0, 0.72)
 	dlg_dim.position = Vector2.ZERO
-	dlg_dim.size = Vector2(W, H)
+	dlg_dim.size = Vector2(UI.W, UI.H)
 	dlg_dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dlg_dim.visible = false
 	ui.add_child(dlg_dim)
 	host.set("dlg_dim", dlg_dim)
 	var dlg_bg := TextureRect.new()
 	dlg_bg.position = Vector2.ZERO
-	dlg_bg.size = Vector2(W, H)
+	dlg_bg.size = Vector2(UI.W, UI.H)
 	dlg_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dlg_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	dlg_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -207,7 +205,7 @@ static func build(host) -> void:
 	var mini_dim := ColorRect.new()
 	mini_dim.color = Color(0, 0, 0, 0.82)
 	mini_dim.position = Vector2.ZERO
-	mini_dim.size = Vector2(W, H)
+	mini_dim.size = Vector2(UI.W, UI.H)
 	mini_dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	mini_dim.visible = false
 	ui.add_child(mini_dim)
@@ -227,7 +225,7 @@ static func build(host) -> void:
 	var sub_dim := ColorRect.new()
 	sub_dim.color = Color(0, 0, 0, 0.72)
 	sub_dim.position = Vector2.ZERO
-	sub_dim.size = Vector2(W, H)
+	sub_dim.size = Vector2(UI.W, UI.H)
 	sub_dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	sub_dim.visible = false
 	ui.add_child(sub_dim)
@@ -290,7 +288,7 @@ static func refresh(host) -> void:
 	# 属性
 	for s in Data.STATS:
 		var k: String = s[0]
-		var v: int = int(st.stats[k])
+		var v: int = int(st.stats.get(k, 0))
 		host.stat_labels[k + "_v"].text = str(v)
 		host.stat_bars[k].value = v
 	host.lbl_hints.text = progress_hint(st)
@@ -300,7 +298,7 @@ static func refresh(host) -> void:
 	# 好感
 	for id in Data.CHAR_ORDER:
 		var c: Dictionary = Data.CHARS[id]
-		var a: int = int(st.aff[id])
+		var a: int = int(st.aff.get(id, 0))
 		var mark := "♥ " if st.dual_done.get(id, false) else ""
 		host.aff_labels[id].text = "%s%s · %s" % [mark, c["name"], Data.TIER_NAMES[st.tier_of(id)]]
 		host.aff_labels[id + "_v"].text = str(a)
@@ -310,6 +308,8 @@ static func refresh(host) -> void:
 	host.center_log.text = "\n".join(lines)
 	# 右侧 2D 角色卡（分层抠图：背景层 + 人物层）
 	var focus: String = str(host.focus)
+	if focus != "youji" and not Data.CHARS.has(focus):
+		focus = "linshuang"   # 外部/坏存档里的未登记 focus 不参与查表
 	if focus == "youji":
 		var yex: String = str(host._base_expr("youji")) if host.mood_t <= 0.0 else str(host.mood_expr)
 		var yund: int = int(st.undress.get("youji", 0))
