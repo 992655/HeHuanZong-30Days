@@ -11,9 +11,13 @@ extends Control
 
 signal part_clicked(part: String)
 
+const Live2DModel = preload("res://scripts/live2d_model.gd")
+
 const DW := 360.0
 const DH := 440.0
 const ART_DIR := "res://art/char/"
+const LIVE_CW := 864.0
+const LIVE_CH := 1184.0
 const GRID_X := 16
 const GRID_Y := 22
 const MAX_UND := {
@@ -25,27 +29,46 @@ const RECT_CHEST := Rect2(112, 166, 136, 100)
 const RECT_CLOTHES := Rect2(66, 252, 228, 96)
 const RECT_LEGS := Rect2(96, 348, 168, 88)
 
+## 2.5D 流畅度 P0（2026-12-21）：删掉高频波纹与横向噪声，只留
+##   呼吸（胸口带横向微张 + 上半身轻抬，脸部刚性 ×0.35）、
+##   慢速主体弯曲（相位随高度滞后，像弯腰不是水波）、头顶发梢晚半拍；
+##   时间由 GDScript 传 time（暂停/恢复不跳变），move 做平滑淡入淡出。
 const SHADER_CODE := """
 shader_type canvas_item;
 uniform float phase = 0.0;
+uniform float time = 0.0;
 uniform float move = 1.0;
+uniform float amp = 1.0;
+uniform float freq = 1.0;
 
 void vertex() {
-	float h = clamp(UV.y, 0.0, 1.0);
-	float top = 1.0 - h;
-	float tt = TIME + phase;
-	// 呼吸：上半身轻轻抬起，胸口处横向微微张开（约 3 秒一息）
-	float b = sin(tt * 1.95);
-	VERTEX.y += -0.0085 * move * b * top * (0.35 + 0.65 * top);
-	VERTEX.x += (UV.x - 0.5) * 0.013 * move * b * top;
-	// 摇曳：越靠上摆幅越大，像头和发丝在轻轻晃
-	float s1 = sin(tt * 1.15 + h * 2.4);
-	VERTEX.x += 0.016 * move * s1 * top * top;
-	// 二次小摆动：发梢、衣袖的细碎晃动
-	VERTEX.x += 0.005 * move * sin(tt * 2.6 + h * 6.0) * top * top * top;
-	VERTEX.y += 0.003 * move * sin(tt * 1.7 + UV.x * 5.0) * top;
+	float up = 1.0 - UV.y;
+	float tt = (time + phase) * freq;
+	// 脸部椭圆权重（设计坐标 180,96 → UV 0.5,0.218）：五官尽量刚性
+	float ed = length(vec2((UV.x - 0.5) / 0.16, (UV.y - 0.218) / 0.155));
+	float face = 1.0 - smoothstep(0.82, 1.12, ed);
+	float rigid = mix(1.0, 0.35, face);
+	// 呼吸：只在胸口带（UV.y≈0.38~0.60）横向微张 + 上半身轻微抬升
+	float chest = exp(-pow((UV.y - 0.49) / 0.14, 2.0));
+	float br = sin(tt * 1.5);
+	VERTEX.x += (UV.x - 0.5) * 0.007 * br * chest * move * rigid * amp;
+	VERTEX.y += -0.0032 * br * (1.0 - smoothstep(0.42, 0.72, UV.y)) * rigid * move * amp;
+	// 主体弯曲：相位随高度滞后（脚静止、腰微弯、头跟随）
+	VERTEX.x += 0.005 * sin(tt * 0.9 - UV.y * 1.1) * up * up * move * rigid * amp;
+	// 头顶 / 发梢区域再滞后跟随半拍
+	float hair = (1.0 - smoothstep(0.18, 0.34, UV.y)) * (1.0 - face);
+	VERTEX.x += 0.0035 * sin(tt * 0.9 - UV.y * 1.1 - 0.55) * hair * move * amp;
 }
 """
+
+## 每角色幅度 / 频率系数（不要五人一刀切；凌霜走 Live2DModel 已自带整卡动作，这里主要给其余 4 人）
+const CHAR_PARAMS := {
+	"linshuang": {"amp": 0.80, "freq": 1.00},
+	"baizhi": {"amp": 1.15, "freq": 1.00},
+	"xiaoman": {"amp": 1.30, "freq": 1.08},
+	"canglan": {"amp": 1.00, "freq": 0.94},
+	"youji": {"amp": 1.00, "freq": 0.92},
+}
 
 
 class MeshView extends Control:
@@ -66,10 +89,20 @@ static var _grid: ArrayMesh = null
 static var _tex_cache: Dictionary = {}
 
 var char_id := "linshuang"
-var expr := "idle"
+var expr := "idle":
+	set(v):
+		expr = v
+		if _live != null:
+			_live.set_expr(v)
 var undress := 0
 var interactive := false
 var animate := true
+var use_cutout := false   # true 时读 art/cut/char/<id>_<und>_fg.png（透明人物层），配合 _bg.png 叠放
+var use_live2d := true    # 凌霜走 Live2D 式参数模型（live2d_model.gd），其他角色仍用原来的网格着色器
+var _live: Node = null
+var _live_tried := false
+var _live_ready := false
+var _live_active := false
 var t := 0.0
 var hover_part := ""
 var _s := 1.0
@@ -77,6 +110,8 @@ var _ox := 0.0
 var _oy := 0.0
 var _press := 0.0
 var _wob := 0.0
+var _click_t := -100.0   # 点击发生的时刻（用 t 计时，振荡从零相位开始）
+var _move_amt := 0.0     # 动效淡入淡出系数（跟随 animate 平滑过渡）
 var _phase := 0.0
 var _mat: ShaderMaterial = null
 var _tex: Texture2D = null
@@ -96,6 +131,10 @@ func _init() -> void:
 
 static func max_und(id: String) -> int:
 	return int(MAX_UND.get(id, 3))
+
+
+static func cut_bg_path(id: String, und: int) -> String:
+	return "res://art/cut/char/%s_%d_bg.png" % [id, clampi(und, 0, max_und(id))]
 
 
 static func _ensure_grid() -> void:
@@ -134,8 +173,33 @@ static func _ensure_grid() -> void:
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP if interactive else Control.MOUSE_FILTER_IGNORE
 	_ensure_view()
-	set_process(animate)
+	set_process(true)
 	_update_tex()
+	_sync_live()
+
+
+func _ensure_live() -> void:
+	if _live_tried:
+		return
+	_live_tried = true
+	if not use_live2d or not Live2DModel.supports(char_id):
+		return
+	_live = Live2DModel.new()
+	_live.name = "Live2D"
+	add_child(_live)
+	_live.setup(self)
+	_live_ready = true
+
+
+func _sync_live() -> void:
+	if not use_live2d or not Live2DModel.supports(char_id):
+		_live_active = false
+		return
+	_ensure_live()
+	if _live_ready and _live != null:
+		_live_active = bool(_live.set_look(char_id, expr, undress))
+		if _live_active:
+			_live.set_look_target(0.0, 0.0)
 
 
 func _ensure_view() -> void:
@@ -154,17 +218,35 @@ func set_look(id: String, ex: String = "idle", und: int = 0) -> void:
 	expr = ex
 	undress = clampi(und, 0, max_und(char_id))
 	_update_tex()
+	_sync_live()
 	queue_redraw()
+
+
+func set_talking(v: float) -> void:
+	if _live != null and _live_active:
+		_live.set_talking(v)
+
+
+func set_arousal(v: float) -> void:
+	if _live != null and _live_active:
+		_live.set_arousal(v)
 
 
 func _update_tex() -> void:
 	var key := "%s_%d" % [char_id, undress]
-	if key == _tex_key and _tex != null:
+	var mode_key := ("c_" if use_cutout else "n_") + key
+	if mode_key == _tex_key and _tex != null:
 		return
-	_tex_key = key
-	var path: String = ART_DIR + key + ".png"
-	if not ResourceLoader.exists(path):
-		path = ART_DIR + "%s_0.png" % char_id
+	_tex_key = mode_key
+	var path := ""
+	if use_cutout:
+		path = ART_DIR.replace("/char/", "/cut/char/") + key + "_fg.png"
+		if not ResourceLoader.exists(path):
+			path = ""
+	if path == "":
+		path = ART_DIR + key + ".png"
+		if not ResourceLoader.exists(path):
+			path = ART_DIR + "%s_0.png" % char_id
 	if not _tex_cache.has(path):
 		_tex_cache[path] = load(path) if ResourceLoader.exists(path) else null
 	_tex = _tex_cache[path]
@@ -172,29 +254,57 @@ func _update_tex() -> void:
 
 
 func _process(delta: float) -> void:
-	if not animate or not is_visible_in_tree():
+	if not is_visible_in_tree():
 		return
-	t += delta
-	_press = maxf(0.0, _press - delta * 4.0)
-	_wob = maxf(0.0, _wob - delta * 3.2)
-	queue_redraw()
+	t += minf(delta, 0.05)
+	var target: float = 1.0 if animate else 0.0
+	_move_amt += (target - _move_amt) * (1.0 - exp(-delta * 3.0))
+	if absf(target - _move_amt) < 0.0008:
+		_move_amt = target
+	_phase_click_decay()
+	# 动效关闭且已完全淡出时不再每帧重绘
+	if animate or _move_amt > 0.0 or _click_fx_alive():
+		queue_redraw()
+
+
+func _phase_click_decay() -> void:
+	# 保留旧字段给外部读取（不再驱动绘制）；点击生命周期内保持重绘
+	if _press > 0.0:
+		_press = maxf(0.0, _press - 0.04)
+	if _wob > 0.0:
+		_wob = maxf(0.0, _wob - 0.04)
+
+
+func _click_fx_alive() -> bool:
+	var ct: float = t - _click_t
+	return ct >= 0.0 and ct < 1.5
+
+
+static func params_of(id: String) -> Dictionary:
+	return CHAR_PARAMS.get(id, {"amp": 1.0, "freq": 1.0})
 
 
 func _gui_input(event: InputEvent) -> void:
 	if not interactive:
 		return
 	if event is InputEventMouseMotion:
-		var p := _part_at((event as InputEventMouseMotion).position)
+		var mm: InputEventMouseMotion = event
+		var p := _part_at(mm.position)
 		if p != hover_part:
 			hover_part = p
 			queue_redraw()
+		if _live_active and _has_xf:
+			# 鼠标跟随：局部坐标 → 贴图 UV → 头部/视线目标
+			var uv: Vector2 = _last_xf.affine_inverse() * mm.position
+			_live.set_look_target(clampf((uv.x - 0.5) * 2.4, -1.0, 1.0), clampf((uv.y * LIVE_CH - 300.0) / 300.0, -1.0, 1.0))
 	elif event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			var part := _part_at(mb.position)
 			if part != "":
-				_press = 1.0
-				_wob = 1.0
+				_click_t = t
+				if _live_active:
+					_live.set_bounce(1.0)
 				part_clicked.emit(part)
 				queue_redraw()
 
@@ -204,6 +314,8 @@ func _notification(what: int) -> void:
 		if hover_part != "":
 			hover_part = ""
 			queue_redraw()
+		if _live_active:
+			_live.set_look_target(0.0, 0.0)
 
 
 func _part_at(local: Vector2) -> String:
@@ -235,6 +347,9 @@ func _draw() -> void:
 	_s = minf(size.x / DW, size.y / DH)
 	_ox = (size.x - DW * _s) * 0.5
 	_oy = (size.y - DH * _s) * 0.5
+	if _live_active and _live != null:
+		_draw_live()
+		return
 	if _tex == null:
 		_has_xf = false
 		if _view != null and _view.visible:
@@ -245,21 +360,28 @@ func _draw() -> void:
 	if not _view.visible:
 		_view.visible = true
 	_view.size = size
-	var bob: float = 0.0
-	var rot: float = 0.0
-	if animate:
-		bob = sin(t * 2.1) * 1.4 * _s
-		if expr == "happy":
-			bob -= absf(sin(t * 3.6)) * 3.4 * _s
-		rot = sin(t * 1.15 + _phase) * 0.011 + sin(t * 24.0) * 0.05 * _wob
-	var ps: float = 1.0 + 0.028 * _press
-	var s2: float = _s * ps
+	# 点击：按点击后经过的时间做衰减振荡（sin(ct*15)*exp(-ct*4)），从零相位发力、约 1.5s 内回稳
+	var ct: float = t - _click_t
+	var click_rot := 0.0
+	var click_scale := 1.0
+	if ct >= 0.0 and ct < 1.5:
+		click_rot = sin(ct * 15.0) * exp(-ct * 4.0) * 0.018
+		click_scale = 1.0 + 0.03 * (1.0 - exp(-ct * 16.0)) * exp(-ct * 3.0)
+	# 待机：脚底钉住，绕底边中点做纵向呼吸缩放 + 极小旋转；happy 用 sin² 平滑跳动
+	var par: Dictionary = params_of(char_id)
+	var amp: float = float(par.get("amp", 1.0)) * _move_amt
+	var breathe_y: float = 1.0 + 0.003 * sin(t * 1.5 + _phase) * amp
+	if expr == "happy":
+		breathe_y += 0.010 * pow(sin(t * 3.2 + _phase), 2.0) * amp
+	var rot: float = sin(t * 0.9 + _phase) * 0.004 * amp + click_rot
+	var s2: float = _s * click_scale
+	var th_base: float = DH * s2
+	var th: float = th_base * breathe_y
 	var cx: float = _ox + DW * _s * 0.5
-	var cy: float = _oy + DH * _s * 0.5 + bob
-	var th: float = DH * s2
+	var bottom_y: float = _oy + DH * _s   # 脚底位置固定，点击/呼吸都不飘
 	var tw: float = th * (float(_tex.get_width()) / maxf(1.0, float(_tex.get_height())))
 	# 以底边中点作支点旋转：头顶和上半身动，脚底不飘
-	var pivot := Vector2(cx, cy + th * 0.5)
+	var pivot := Vector2(cx, bottom_y)
 	var bx: Vector2 = Vector2(cos(rot), sin(rot)) * tw
 	var by: Vector2 = Vector2(-sin(rot), cos(rot)) * th
 	var origin: Vector2 = pivot - bx * 0.5 - by
@@ -275,9 +397,34 @@ func _draw() -> void:
 func _draw_mesh(ci: CanvasItem) -> void:
 	if _tex == null or _mat == null:
 		return
-	_mat.set_shader_parameter("move", 1.0 if animate else 0.0)
+	var par: Dictionary = params_of(char_id)
+	_mat.set_shader_parameter("time", t)
+	_mat.set_shader_parameter("move", _move_amt)
 	_mat.set_shader_parameter("phase", _phase)
+	_mat.set_shader_parameter("amp", float(par.get("amp", 1.0)))
+	_mat.set_shader_parameter("freq", float(par.get("freq", 1.0)))
 	ci.draw_mesh(_grid, _tex, _last_xf)
+
+
+func _draw_live() -> void:
+	# Live2D 式模型：SubViewport 输出的整张透明人物层按 864:1184 等比铺进 360×440 设计框，
+	# 呼吸/歪头/发丝/口型都在模型内部完成，本节点只负责贴图、特效与点击热区。
+	if _view != null and _view.visible:
+		_view.visible = false
+	var out_tex: Texture2D = _live.get_output()
+	if out_tex == null:
+		_has_xf = false
+		return
+	var th: float = DH * _s
+	var tw: float = th * (LIVE_CW / LIVE_CH)
+	var x0: float = _ox + (DW * _s - tw) * 0.5
+	var y0: float = _oy
+	_last_xf = Transform2D(Vector2(tw, 0.0), Vector2(0.0, th), Vector2(x0, y0))
+	_has_xf = true
+	draw_texture_rect(out_tex, Rect2(x0, y0, tw, th), false)
+	_draw_fx()
+	if interactive and hover_part != "":
+		_draw_hover_hint()
 
 
 func _p(x: float, y: float) -> Vector2:

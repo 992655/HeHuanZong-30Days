@@ -87,6 +87,24 @@ CHARS = {
 
 POSES = ["standing", "lap", "cowgirl", "side", "doggy", "missionary"]
 
+# 前戏状态差分（半褪内袍 / 贴身相拥，非进入；用于「入」之前过渡，减少从立绘直接跳到全裸 POV 的割裂）
+PRELUDE = ("pov, standing, facing viewer, close hug, arms around viewer's neck, body press, foreheads almost touching, "
+           "looking at viewer, blush, sweat, parted lips, half-closed eyes, (loose inner robe:1.15), open robe, "
+           "bare shoulders, cleavage, intimate atmosphere, foreplay, no penetration, ")
+PRELUDE_SEEDS = {"linshuang": 12350, "baizhi": 12346, "canglan": 12372}
+
+
+def build_prelude(cid, seed, steps=30, cfg=5.2):
+    c = CHARS[cid]
+    tags = c.get("tags_standing", c["tags"]) if cid == "canglan" else c["tags"]
+    neg = NEG_BASE + c.get("neg_standing", c["neg"]) + ", 2girls, multiple girls, yuri, another girl, second woman"
+    pos = STYLE + tags + PRELUDE + c["bg"] + TAIL
+    g = build(cid, "cowgirl", seed, steps, cfg)
+    g["3"]["inputs"]["text"] = pos
+    g["4"]["inputs"]["text"] = neg
+    g["11"]["inputs"]["filename_prefix"] = "hhz_prelude_%s" % cid
+    return g
+
 # 每张图的种子（默认 SEED；沧澜站立在 12346/12359/12370/12371 都有贴片/巨手/畸形，12372 干净）
 SEEDS = {("canglan", "standing"): 12372}
 
@@ -182,7 +200,16 @@ def main():
                 run(build(cid, pose, SEEDS.get((cid, pose), SEED)), "%s_%s.png" % (cid, pose))
         print("DONE")
         return
-    print("未知模式 %r；用法: all | one <cid> <pose> | dry" % mode)
+    if mode == "prelude":
+        want = sys.argv[2:] or list(CHARS)
+        for cid in want:
+            if cid not in CHARS:
+                print("skip unknown char", cid)
+                continue
+            run(build_prelude(cid, PRELUDE_SEEDS.get(cid, SEED)), "%s_prelude.png" % cid)
+        print("DONE")
+        return
+    print("未知模式 %r；用法: all | one <cid> <pose> | prelude [cid...] | dry" % mode)
     raise SystemExit(2)
 
 

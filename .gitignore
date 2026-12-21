@@ -4,6 +4,7 @@
 
 # 抠图中间缓存 / 旧版脚本备份（可重新生成，不入库）
 tools/_cut_work/
+_l2d_probe/
 tools/_merge_bak_*/
 scripts.bak-before-*/
 scripts.bak-before-polish/
@@ -14,3 +15,5 @@ scripts.bak-before-polish/
 *~
 Thumbs.db
 desktop.ini
+scripts.bak-before-*
+tools/__pycache__/

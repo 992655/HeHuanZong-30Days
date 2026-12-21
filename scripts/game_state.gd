@@ -101,6 +101,12 @@ func use_visit(id: String) -> Dictionary:
 		dual_done[id] = true
 		var d: Dictionary = Data.DUAL[id]
 		return {"kind": "dual", "char": id, "dual": d}
+	# 已结同心契：先走结契后的专属拜访对话（有内容就不重复旧池）
+	if dual_done.get(id, false):
+		var post: Array = Data.POST_DUAL_VISITS.get(id, [])
+		if not post.is_empty():
+			var evp: Dictionary = post[cnt % post.size()]
+			return {"kind": "visit", "char": id, "ev": evp}
 	var pool: Array = Data.VISITS[id]
 	var ev: Dictionary = pool[cnt % pool.size()]
 	return {"kind": "visit", "char": id, "ev": ev}

@@ -311,7 +311,7 @@ README_使用说明.txt               本文件
        VAEEncode→KSampler denoise 0.30/0.40/0.50 完全可用（正常出图、无噪点）。
        但跨体位重绘需要 denoise≥0.6，脸照样变 → 对“同人跨 6 体位”没帮助，没用。
 
-生成参数：NoobAI-XL-v1.0，896×1344，30 步，CFG 5.0，euler_ancestral + normal，约 15 秒/张；
+生成参数：NoobAI-XL-v1.0，896×1344，30 步，CFG 5.2，euler_ancestral + normal，约 15 秒/张；
   ComfyUI 启动：cd /d D:\ComfyUI && venv\Scripts\python.exe main.py --listen 127.0.0.1 --port 8188 --disable-dynamic-vram
   （纯文生图不依赖 VAE/动态显存开关；本机实测加 --disable-dynamic-vram 稳）。
   出图后：D:\tools\godot\Godot_v4.8-stable_win64_console.exe --headless --path E:\Games\HeHuanZong --import
@@ -371,8 +371,8 @@ README_使用说明.txt               本文件
      保证 5 张高清图与对应立绘是同一套蒙版/背景。
 
 四、重跑 / 改图
-  起 ComfyUI：D:////ComfyUI////venv////Scripts////python.exe D:////ComfyUI////main.py --listen 127.0.0.1 --port 8188 --disable-dynamic-vram
-  重跑合成与预览（不用 ComfyUI）：D:////ComfyUI////venv////Scripts////python.exe tools\cutout_chars.py post
+  起 ComfyUI：D:/ComfyUI/venv////Scripts////python.exe D:////ComfyUI////main.py --listen 127.0.0.1 --port 8188 --disable-dynamic-vram
+  重跑合成与预览（不用 ComfyUI）：D:/ComfyUI/venv////Scripts////python.exe tools\cutout_chars.py post
   全量重做：同上运行 tools\cutout_chars.py all（需上面两个模型目录都在）
   缓存目录：tools\_cut_work\<group>\ 存 alpha / mask / pre / gen（约 70MB）；删掉对应文件
   即强制重算该阶段（例如删 pose\canglan_doggy.* 就重抠+重绘这张）。
@@ -540,3 +540,427 @@ README_使用说明.txt               本文件
   · 只撤「差分图隐藏立绘」：_update_pose_visual 里去掉 portrait.visible 两行、还原 mouse_filter
     写法；_update_pose_transform 删掉 pose_img.visible 的提前 return 段。
   · 其余为单点改动，文件里搜索 _sync_gates / beats_total = 0 / (climax_count - 1) 即定位。
+
+十八、v4.6 深度打磨（按用户评审报告：架构 / 分层 / 音频 / 数值 / 内容 · 2026-12-21 晚）
+
+一、main.gd 拆分（1985 行 → 472 行，纯协调层）
+  · scripts\ui_kit.gd      公共样式：sb / panel / label / button / style_btn / bar + Bar、BgLayer 两个内嵌类。
+  · scripts\main_ui.gd     静态方法，接收 host：build / refresh（含 progress_hint 动态提示）/ open_dlg / close_dlg /
+                           add_opt / show_pages / show_result / confirm / open_sub / close_sub。
+  · scripts\flow.gd        RefCounted，host=main：开局、事件、小游戏、拜访、双修分页、秘境、入夜、结局、_secret_whisper()。
+  · scripts\screens.gd     RefCounted，host=main：存档/读档/图鉴/玩法说明/重开/清档。
+  · scripts\cg_view.gd     Control：整屏 CG + 动态帧序列（原 main 的 _flip_* 全部迁入）。
+  · scripts\char_view.gd   Control：♥ 道侣互动全屏页（分层背景 + 换装 + 热区）。
+  · scripts\pet_mode.gd    Control：桌宠窗口 / 拖动 / 菜单 / AI 聊天的 HTTPRequest 全部迁入。
+  · main.gd 只保留：st / focus / tex_cache、UI 节点引用、_ready 组装、_process（toast / mood 计时）、
+    _char_part_action / _char_dress / _base_expr / _bg_for_title / _get_tex、各模块薄转发函数。
+  · 外部对接变化：dual_play.start(host, id, replay) 的宿主由 main 传入；DualPlay 访问 main.st / main.audio。
+  · 改流程看 flow.gd；改界面看 main_ui.gd；改存档/图鉴看 screens.gd；改桌宠看 pet_mode.gd。
+
+二、分层抠图接入（art\cut）
+  · char2d.gd：新增 use_cutout（默认 false）与 static cut_bg_path(id, und)；use_cutout=true 时读
+    art\cut\char\<id>_<und>_fg.png（透明人物层，坐标与原图一致，热区不变）。
+  · 主界面：main_ui.build 在 Char2D 下加 portrait_bg（TextureRect 251.6×344.7 @ (21.2,28.7)），
+    main.gd 的 _refresh_portrait_bg(id, und) 跟着角色/衣装切换 bg；frame.clip_contents 裁圆角。
+  · ♥ 互动页：char_view.gd 增加 layer_bg（392.4×537.8 @ (107.8,101.1)），与 art 人物层对齐。
+  · 桌宠：pet_mode.gd 增加 backdrop（148.9×204 @ (75.6,92)），加圆角 shader（BG_SHADER，radius 0.07）
+    让桌面透明窗口里仍是一张圆角小卡；portrait.use_cutout=true。
+  · 双修舞台：char_bg（背景层，覆盖整个 stage）+ portrait 用 fg；进入「入」后 pose_img 用
+    art\cut\pose\<id>_<pose>_fg.png，pose_bg 用同目录 _bg.png；背景层只做 5% 视差/呼吸，人物层做顶动。
+  · 缺图兜底：fg 缺失回退 art\char\...；pose 缺失回退 art\pose\...；bg 缺失则该背景层隐藏。
+
+三、音频总控（scripts\audio_director.gd + audio\）
+  · 素材全部程序化合成：tools\gen_audio.py（numpy + wave，44.1kHz/16-bit/mono；固定公式可重生成）：
+    bgm_main.wav 30s（D 羽调古筝拨弦 + 暖垫）、bgm_dual.wav 32s（低频暖垫 + 心跳 + 慢旋律）、
+    breath_loop.wav 8s（两轮呼吸带通噪声）、sfx_thrust_soft/hard.wav（撞击+水声）、sfx_climax.wav（1.4s 低频+闪光）。
+    循环素材用环形写入（尾部绕回开头），AudioStreamWAV 设 LOOP_FORWARD，loop_end=时长×mix_rate。
+  · 主界面：main._ready 创建 AudioDirector 并 play_main()；双修入口 flow._open_dual_play → audio.play_dual()；
+    舞台结束 _on_dual_play_finished → audio.leave_dual() 回主 BGM。
+  · 双修舞台：每帧 set_dual_intensity(arousal/100) 控制呼吸底噪音量（-36dB→-15dB）；
+    _on_beat() 播 thrust(pump_level)（3/4 档用 hard 版）；_climax() 播 climax()。
+  · 静音：main._unhandled_input 监听 M 键 → audio.toggle()（只关 BGM/底噪/音效，不影响语音）。
+  · 导入：首次运行执行 --headless --import 生成 6 个 .wav.import。
+
+四、数值与内容
+  · 双修数值：AROUSAL_START 18.0（原 26）、AROUSAL_CLIMAX 26.0（原 32）；动作 gain 下调为
+    3 / 5.5 / 4.5 / 8 / 5.5 / 8.5 / 10.5 / 12 / 15（原 4/7/6/10/7/11/13/15/19）；
+    抽送每拍 add 0.28 / 0.45 / 0.68 / 0.95（原 0.35/0.55/0.80/1.10）。
+  · 狂档风险：_climax 时若 pump_level>=4 → 过载：_stop_pump()，cd=2.2（普通 0.8），详情追加「狂档过载」。
+  · 结契后拜访：data.gd 新增 POST_DUAL_VISITS（每人 2 条，选项 aff 4/6 + 判定属性 60/68 给 bonus 3）；
+    game_state.use_visit() 在 dual_done[id]=true 时优先走该池（cnt % size 轮换），无则回原 VISITS。
+  · 隐藏结局引导：main_ui.progress_hint(st) 在左侧「妖丹线索」下方显示实时条件/缺口；
+    flow._secret_whisper() 每 3 天夜里以「【幽姬的轻笑】」写入日志；玩法说明新增完整阈值与 M 键提示。
+  · 帮助面板：文本压缩为单换行 + 字号 13 + 行距 4，按钮挪到 y486，避免溢出。
+
+五、前戏差分（art\pose\*_prelude.png）
+  · tools\gen_pose_art.py 新增 prelude 模式：build_prelude(cid, seed) 复用角色 tags/背景/负面词，
+    正向追加「loose inner robe / open robe / bare shoulders / close hug / foreplay / no penetration」等。
+  · 种子：linshuang=12350（12346 会出第二名女性，已弃）、baizhi=12346、canglan=12372；
+    命令：python tools\gen_pose_art.py prelude            # 3 张全出
+          python tools\gen_pose_art.py prelude canglan     # 单出一张
+  · 接入：dual_play._update_pose_visual 在 enter_count==0 且 und>=2 时显示 <id>_prelude.png；
+    enter 后切回 POV 差分 fg+bg；全部穿回后回到分层立绘。
+
+六、验证记录（本轮）
+  · tools\gen_audio.py 生成 6 个 wav；gen_pose_art.py prelude 生成 3 张 png；均 py_compile 通过。
+  · Godot --headless --import：新音频/前戏图 0 ERROR。
+  · 临时无头回归 _t_full.gd（跑完已删）56 项全 PASS：
+    main 行数 <600、主界面/互动/桌宠分层贴图、cut 资产齐全、音频加载与开关、开场翻页、存档往返、
+    结契后拜访池、双休舞台音频切换、初始 18、前戏图显示、入后 pose fg+bg、狂档过载停抽 cd>2.1、
+    穿回恢复背景层、结束后释放并回主 BGM、隐藏提示/幽姬低语各条件、结局 4 级优先级、桌宠进入/退出。
+  · 真窗口（RTX 3080）截图核对后已删：主界面分层、♥ 互动分层、玩法说明不溢出、双修跨坐分层舞台、桌宠圆角卡。
+  · 测试产生的 %APPDATA%\HeHuanZong30\save_*.json* 已清理；ComfyUI 8188 已停。
+
+七、回退说明
+  · v4.5 基线是 git 提交 04d9df4（E:\Games\HeHuanZong，分支 main）；
+    整轮回退：git -C E:/Games/HeHuanZong checkout 04d9df4 -- scripts art/pose audio tools README.md README_使用说明.txt
+    （art/pose/*_prelude.png、audio/、新脚本需一并手动删/恢复；.new 文件不在旧提交里）。
+  · 只关分层：char2d.use_cutout=false 且删 main_ui 的 portrait_bg/layer_bg/backdrop 叠放即可退回原图路径。
+  · 只关音频：main._ready 不创建 AudioDirector（或 M 键静音）；舞台代码会判空跳过。
+  · 只退数值：dual_play 顶部 AROUSAL_START/AROUSAL_CLIMAX 与 ACTIONS/gain、PUMP_LEVELS/add 改回原值。
+
+
+================================================================================
+十九、v4.7 凌霜 Live2D 式参数模型（2026-12-21；贴片部分已于 v4.8 弃用，见第二十二节）
+================================================================================
+一、为什么不是 Cubism 的 .moc3
+  · 本机 C://Program Files\Live2D Cubism 5.3 是 GUI 编辑器：导入 PSD → 手工拉网格/加旋转变形器/绑参数/做
+    关键帧/导出 .moc3，没有可脚本化的命令行；模型文件是闭源格式，无法由代码直接生成。
+  · 所以本轮用 Godot 原生把 Live2D 的核心机制（分层 + 参数 + 变形场 + 物理 + 表情贴片）完整重做，
+    先让角色在游戏里真正动起来；素材侧的重绘贴片以后也可作为进 Cubism 手工绑骨的底稿。
+二、五官贴片（art\live2d\linshuang\<und>\，und=0..3）
+  · 7 种 × 4 套衣装 = 28 张全画布 864×1184 RGBA；RGB 为重绘内容，alpha 就是羽化遮罩（运行时按权重叠在底图上）：
+      eyes_half  半睁（睡眼/含情，害羞、撩拨、喘息用）      eyes_closed 闭眼（眨眼、睡着、高潮）
+      eyes_smile 笑眼（开心、摸头）                        mouth_half  微张（轻喘/欲言）
+      mouth_open 张开（说话/喘息）                          mouth_wide  大张（高潮/急促）
+      mouth_smile 抿嘴微笑
+  · 生成：tools\gen_live2d_patches.py（D:/ComfyUI/venv 的 python，需本机 ComfyUI 8188 + NoobAI-XL-v1.0）。
+      流程：裁脸区 (340,250)-(580,470) 240×220 → Lanczos 放大 1024×936 → VAEEncode → SetLatentNoiseMask
+            （dpmpp_2m + karras，28~30 步，denoise 0.72~0.88，CFG 4.8~5.2，种子固定）→ VAEDecode →
+            缩回 240×220 → 按羽化遮罩贴回 864×1184。
+      锚点：EYE_L(431.5,300.5,27,14.5) EYE_R(504.5,306,25.5,14.5) MOUTH(461.5,369.5,25,15)
+            （四套衣装同种子 12346，五官位置差 ≤1.5px，共用锚点）；羽化：眼 2.2 / 嘴 3.0px。
+      关键坑：ComfyUI LoadImage 的 MASK 输出是 1-alpha（透明处=1），上传遮罩图必须写反相 alpha，
+              否则会把「整张脸以外」全部重绘、眼睛反而不动（已在脚本内修正并验证）。
+      种子槽位：SEED_PICK 固定人工挑图的偏移（0 嘴半 s1、0 嘴大 s1、1 嘴半 s3、1 嘴开 s0、1 嘴大 s1、
+                2 嘴半 s2、2 嘴开 s0、2 嘴大 s3、3 嘴半 s3、3 嘴大 s2），其余 s0；重跑可复现。
+      命令（工程根）：D:/ComfyUI/venv/Scripts/python.exe tools\gen_live2d_patches.py linshuang all
+                      ... --only eyes_closed,mouth_open --cand --seeds 3   （候选图到 _l2d_probe\cand 不落盘）
+      踩过并放弃的：细眉遮罩重绘（brows_angry / brows_worried）在 8~10px 细带上会把眉毛和发丝抹糊，全部弃用；
+                    嘴部提示词含 wet/glossy 易出白色高光斑，改「inside of mouth visible / natural lips」后稳定。
+  · 导入：新增 PNG 后执行 Godot --headless --import（本次 0 ERROR，生成 .import）。
+三、运行时（scripts\live2d_model.gd + scripts\shaders\）
+  · 结构：Live2DModel(Node) 持有一个 864×1184 透明 SubViewport，四层全画布 TextureRect：
+      base   (l2d_base.gdshader)  底图 art/cut/char/linshuang_<und>_fg.png + 视线偏移
+      eyes   (l2d_patch.gdshader) 贴片 eyes_half / eyes_closed / eyes_smile 三权重混合
+      mouth  (l2d_patch.gdshader) 贴片 mouth_half / mouth_open / mouth_wide / mouth_smile 四权重混合
+      fx     (l2d_fx.gdshader)    程序化腮红渐变+斜线、眼眶泪光+滑落泪珠、太阳穴汗珠（SDF，随时间循环）
+    可见性门控：宿主 is_visible_in_tree() 为假或角色不支持时 render_target_update_mode=DISABLED，零开销。
+  · 刚性整卡变换（l2d_common.gdshaderinc，固定 864×1184 坐标系，四层共用同一组参数保证严格对齐）：
+      u_shift(x,y)：整卡平移；u_rot：绕下摆支点 (432,1140) 旋转；u_scale：整体缩放；u_pivot：支点。
+      逆映射 p' = pivot + scale·R(rot)·(p−pivot) + shift，底图 / 贴片 / 腮红泪汗用同一个 l2d_warp，
+      不做任何局部网格扭曲。注意：v4.7 初版曾用「头部椭圆扭曲 + 胸腔局部缩放 + 24 块局部网格弹簧」，
+      实际观感五官 / 发髻 / 剑被拉歪（用户反馈"都变形了"），v4.7.1 已整体删除，改为只做整卡刚性运动。
+      u_gaze：只在虹膜羽化掩膜（u_eye_l/u_eye_r 椭圆）内采样偏移（±2.4 / ±1.8px），睫毛与眼睑轮廓不动。
+  · 参数与表情（EXPR 表）：idle / happy / shy / angry / sad / sleep / tease / moan（游戏现用 idle·happy·shy，
+    其余在参数台与接口可用）。眼睑权重：e≥0.55→w_half=(1-e)/0.45；e<0.55→w_half=e/0.55,w_closed=1-e/0.55；
+    smile 优先并挤压其余权重。口型：0→half(0.33)→open(0.66)→wide(1.0) 线性分段 + mouth_smile 混合。
+    眨眼：CD 2.2~5.4s，持续 0.17s（0.32 闭合 / 0.08 保持 / 0.60 睁开），16% 概率 0.13s 后再眨一次；
+    仅当睁眼目标≥0.86 且非笑眼时触发。口型：set_talking(0..1) 驱动 0.16+0.62·talk+0.10·talk·sin(27t)，0.16s
+    无调用后衰减；set_arousal(0..1)：腮红 +0.30、泪 +0.18、汗 +0.22、微张嘴 +0.28、呼吸速率 +0.9。
+  · 参数映射（_push_uniforms）：
+      sx = 8·ang_x + 10·body_x + 1.4·wind·sin(0.61t)
+      sy = 5·ang_y − 2.6·(breath−0.5) − 4.5·bounce + 0.8·wind·sin(0.43t+1.1)
+      rot(°) = 1.5·ang_z + 0.5·ang_y + 1.8·body_z + 0.5·body_x + 0.7·bounce + 0.30·wind·sin(0.77t)
+      scale = 1 + 0.008·(breath−0.5) + 0.0015·wind·sin(0.45t+0.6)
+      ang_x/y/z、body_x/z 仍由 鼠标跟随 + 表情 bias + 轻微自动漂移平滑得到；观感是整卡轻移 / 轻摆，
+      不是头部 3D 转头（单层人物图做不到不扭曲的转头，需分部件抠图后才能加）。
+  · 回弹：点击 / 切装 / 切表情 → _bounce_v += 5~15（set_bounce），弹簧 k=150、c=10.5（ζ≈0.43，约 2Hz），
+    _bounce 钳 ±1.6，映射为整卡轻跃 4.5px + 0.7° 轻点头；set_wind(0..1.5) 只调整呼吸式轻摆幅度。
+  · 对 Char2D 的接口（char2d.gd）：use_live2d（默认 true）+ _sync_live()；_draw() 在模型激活时走 _draw_live()：
+    将 ViewportTexture 按 864:1184 等比铺进 360×440 设计框，_last_xf 同步供点击热区逆推；expr 改为带 setter
+    自动同步 set_expr；_gui_input 鼠标移动换算 look_target、点击 set_bounce、MOUSE_EXIT 归零；
+    新增 Char2D.set_talking(v) / set_arousal(v) 转发给模型（其他角色无 Live2D 自动忽略）。
+  · 场景接入：主界面角色卡、♥ 互动页、桌宠、双修舞台、图鉴都通过 Char2D 自动获得；dual_play._process 每帧
+    传 heat=arousal/100 给 set_arousal，voice/moan_player.playing 时用 0.55+0.35·sin(21t)·sin(7.3t) 驱动口型，
+    start() 里归零；结束时随舞台释放；pose 差分图盖住立绘时 portrait.visible=false，SubViewport 自动停更。
+四、参数台（l2d_preview.gd + l2d_preview.tscn，独立场景）
+  · 运行：Godot_v4.8-stable_win64_console.exe --path E://Games//HeHuanZong res://l2d_preview.tscn
+  · 左侧 480×658 展示模型（背景用 art/cut/char/linshuang_<und>_bg.png）；右侧：4 衣装 / 8 表情 /
+    「自动眨眼」「微风」勾选 / 「回到预设」「滑块归零」/ 15 个滑块（头部 3 轴、身体 2 轴、呼吸、眼睛睁开、
+    笑眼、张嘴、微笑、腮红、泪光、汗珠、视线 XY）；拖任意滑块进入手动模式；点表情回到预设；鼠标移到
+    人物上 = 头部 + 视线跟随；Esc 退出。
+五、验证记录（本轮）
+  · ComfyUI 局部生成：测试 9 种 → 弃眉毛 → 7 种 × 4 套 = 28 张；发现问题逐项重出（mouth_half/wide 在 1/2/3
+    号衣装的白色高光斑、2 号 mouth_open、3 号 mouth_half），最终 28 张逐套对照通过。
+  · Godot --headless --import 0 ERROR；真实窗口（RTX 3080，OpenGL 3.3）逐项截图：模型参数全分辨率 864×1184
+    实际输出 24 帧（idle / shy / happy / moan / 眼 0.8·0.55·0.3·0、笑眼、嘴 0.3·0.6·0.9、微笑、头 x±、y+、
+    歪头 ±、身体 x/z、呼吸、视线 ±、腮红泪汗），人工核对无裂缝/穿帮，腮红与泪汗第一版过重已调淡；
+    真游戏窗口抓图：主界面角色卡、♥ 互动页（正装/素白中衣/摸头→笑眼+腮红+爱心）、双修舞台（开心/热感）、
+    桌宠圆角卡、图鉴卡片全部正常；预览场景无上限约 1900 FPS（关 vsync 测试），实际开销可忽略。
+  · 临时脚本/原始帧/截图/_l2d_probe 全部清理，测试存档已清，ComfyUI 已停。
+六、回退与扩展
+  · 一键关闭：scripts/char2d.gd 把 use_live2d 设 false（或 Live2DModel.supports 返回 false），所有角色立即
+    回到原来的网格着色器立绘；art/live2d、scripts/shaders、live2d_model.gd、l2d_preview.* 可整体删除。
+  · 换回机制：char2d._draw_live 只在 _live_active 时接管；non-凌霜角色 100% 走旧路径（本次未改其逻辑）。
+  · 扩到白芷/沧澜/小满/幽姬：同管线——gen_live2d_patches.py 的锚点/表情提示词按角色微调（尤其兽耳/龙角/
+    发色），运行时把锚点/EXPR 提成每角色配置；整卡刚性动作对所有角色通用，无需逐角色改物理。
+  · 口型升级方向：当前来自语音播放与正弦包络，后续可用 AudioEffectSpectrumAnalyzer / 离线能量包络驱动。
+  · 真正 .moc3：需在 Cubism Editor 里按部件拆 PSD（眼白/瞳孔/睫毛/嘴/发束/衣装分层并补遮挡）后手工绑骨；
+    本轮未做（GUI 不可脚本化），现有贴片可作为表情层参考。
+
+================================================================================
+二十、v4.7.1 修正：取消局部网格变形，改为整卡刚性动作（2026-12-21）
+================================================================================
+· 起因：v4.7 录屏里出现明显变形——头部椭圆位移场把脸/眼/鼻拉歪，24 块弹簧把发髻、长马尾、袖口、
+  剑穗甩成"果冻"，切表情/转动时五官局部扭曲。用户反馈"都变形了"。
+· 修复：
+  1) l2d_common.gdshaderinc 重写为刚性相似变换（u_shift / u_rot / u_scale / u_pivot），删除 u_head /
+     u_body / u_breath / u_feature_off / u_locks / u_lock_mv；l2d_base / l2d_patch / l2d_fx 统一用 l2d_warp。
+  2) live2d_model.gd：删除 LOCK_DEFS 24 块弹簧、_lk_* 物理数组、_vel_h/_vel_b 惯性；保留整卡平移 /
+     旋转 / 呼吸缩放；_update_physics 改为单一 bounce 弹簧；set_bounce 做轻跃回弹；视线幅度降为
+     ±2.4 / 1.8px；EXPR 表情表、眨眼、口型、氛围逻辑不变。
+  3) l2d_fx.gdshader：腮红 0.30→0.24、斜线 0.20→0.13、泪光 0.62→0.52、高光 0.60→0.50、汗珠 0.58→0.46。
+  4) l2d_preview.gd 提示文案同步；15 个滑块照旧可用（角度 / 身体 / 呼吸现在映射到整卡刚性动作）。
+· 验证：9 组全分辨率参数（含极限 angle_x/y/z=±1、body_x/z=±1、gaze=±1）渲染核对：五官 / 眼睑 / 嘴 /
+  耳坠 / 剑 / 发丝像素形状与底图完全一致，只发生整卡位移 / 轻转 / 缩放；无序曲、无裂缝、无拉丝。
+  重录 18s 展示并逐帧抽查通过（旧文件已删，见第二十一节的新文件名）。
+
+================================================================================
+二十一、v4.7.2 贴片权重纯态化 + 动作展示重录（2026-12-21）
+================================================================================
+· 起因：v4.7.1 后用户反馈"重做也一样"。检查高清成片发现：整卡已无像素扭曲，但五官贴片权重
+  仍是长区间线性混合——睁眼↔半睁、半睁↔闭眼、微张↔张开↔大张之间长时间 50/50 叠图，
+  会叠出双瞳/双唇/重牙（说话与表情切换时最明显，像脸糊了/变形）；happy 等切换也有一瞬叠影。
+· 修复（scripts/live2d_model.gd）：
+  1) 新增 static _band(v, lo, hi)（smoothstep）。眼睛权重改为：
+     w_closed = 1 - band(e,0.30,0.42)；w_half = (1 - band(e,0.78,0.88)) * (1 - w_closed)；
+     e≥0.88 纯睁眼、0.42≤e≤0.78 纯半睁、e≤0.30 纯闭眼，仅在 0.10 宽窄带过一帧。
+  2) 嘴部改为四档纯态：s0=band(m,0.02,0.08)、s1=band(m,0.30,0.36)、s2=band(m,0.63,0.69)；
+     w_half=s0·(1-s1)、w_open=s1·(1-s2)、w_wide=s2；微笑 msm=band(0.35,0.65)。
+  3) 表情平滑加快：eye 26→30、smile 9→16、mouth 15→20、msmile 10→16，穿过窄带只需 1~2 帧。
+  4) EXPR.moan 的 mouth 0.72→0.60，常态高潮口型用更自然的 mouth_open，超大张嘴只在语音驱动
+     峰值或参数台手动时出现。
+  5) 说明：EXPR.angry 的 eye=0.90 现映射为纯睁眼底图（上一版 0.90 会混入 22% 半睁导致眼神发灰）。
+· 验证：8 个 EXPR 预设 864×1184 高分辨率重渲（_chk4/sheet_expr2）— 眼神/眉/嘴单层清晰无双影；
+  说话段连续 16 帧口部特写逐帧检查（_talk_check）— 每帧为单一嘴型，仅 1~2 帧过渡无重唇；
+  重录 449 帧 17.9s，编码为 预览/凌霜Live2D/5_动作展示_修正版.mp4 与 5_动作展示_修正版.gif
+  （旧 4_动作展示* 已删除，避免播放器/预览缓存旧画面）。临时脚本/帧/检查图/_chk3/_chk4 已清理。
+
+================================================================================
+二十二、v4.8 素颜统一版：整批删除 AI 换眼/换嘴贴片，五官 100% 用原画（2026-12-21）
+================================================================================
+· 起因：用户反馈「怎么这么丑 / 眼睛都不一样不协调 / bug 还多」。逐张高清核对后确认问题都在贴片：
+  1) eyes_half：四套衣装眼神发灰/发棕（原画是亮蓝），左右眼不对称（左眼半睁右眼近乎一条缝），
+     贴片本身还带一颗白色泪滴——导致 shy/tease/moan/sad 眼神变样、angry 也莫名带泪。
+  2) eyes_smile：0/1/2 号衣装左右眼形状、眼影浓度、高光不一致；1 号像闪光贴纸。
+  3) eyes_closed：0 号左眼肿、右眼几乎看不到睫毛，眨眼/闭眼不协调。
+  4) mouth_half / mouth_open / mouth_wide：2 号衣装出现白色矩形牙块、嘴唇歪；3 号 half 档畸形。
+  5) 四套衣装原画本身眼型/眼妆就略有差别（同种子仍不完全一致），跨衣装共用同一套贴片锚点进一步放大不协调。
+  结论：单张立绘做 AI 局部重绘贴片这条路，稳定性和一致性都不可用；再修也是补丁摞补丁，全部撤掉。
+· 改动：
+  1) 删除 art/live2d/ 全部 28 张贴片（.import 一并移除）、scripts/shaders/l2d_patch.gdshader、
+     tools/gen_live2d_patches.py；导出/缓存不再带这些资源。
+  2) scripts/live2d_model.gd 重写为 v4.8：SubViewport 只剩 2 层——人物层（art/cut/char/linshuang_<und>_fg.png）
+     + 情绪层（l2d_fx.gdshader：腮红/泪光/汗珠）。没有眼睛层、嘴层、没有眨眼/口型贴片。
+  3) 表情表 EXPR（只用姿态/视线/氛围，不替换任何五官像素）：
+     idle  / happy(抬头视线、笑弧靠原画、腮红0.42、呼吸1.15、身体轻倾0.10)
+     shy   (视线偏开-0.32/低头0.26、腮红0.88、泪0.14、侧倾-0.12、呼吸1.25)
+     angry (俯视-0.08、侧倾0.18、腮红0.30、汗0.10、呼吸1.30)
+     sad   (低头0.36、侧倾-0.16、泪0.75、呼吸1.05)   tease(腮红0.65、泪0.15、汗0.10、呼吸1.40)
+     moan  (腮红0.95、泪0.50、汗0.50、呼吸1.85、微仰-0.20)   sleep 已删除（原画不能闭眼，不再假装睡）
+  4) set_talking(0~1) 不再换嘴型：改为轻微点头（rot += talk·sin(8.6t)·0.42°、sy += talk·sin(8.6t)·0.9px）
+     + 呼吸加快（p_breath_speed += 0.35·talk）；双修舞台语音驱动照旧调用。
+  5) 视线偏移缩减为 ±2.2 / ±1.5px（只动虹膜羽化区）；回弹/整卡刚性变换沿用 v4.7.1；
+     视觉活动只剩：呼吸缩放 ±0.45%、整卡轻移/轻转、点击轻跃、腮红泪汗、视线、说话点头。
+  6) l2d_preview.gd 重写：4 衣装 / 7 表情（去掉 sleep）/ 12 滑块（左右、俯仰、歪头、身体左右/侧倾、
+     呼吸、腮红、泪光、汗珠、视线 X/Y、说话点头）+ 微风勾选 + 回到预设/滑块归零；不再有自动眨眼、
+     眼睛/嘴贴片滑块。
+· 验证：
+  · Godot --headless --import：0 ERROR；live2d_model.gd / l2d_preview.gd --check-only 均通过。
+  · 7 个表情各渲染 864×1184 全分辨率（_chk5/sheet_expr）：全部使用同一双原画亮蓝眼，
+    眼型/瞳孔/睫毛/嘴唇与原画逐像素相同，仅姿态、腮红、泪、汗不同——无发灰、无不对称、无双影。
+  · 参数台实窗截图（_chk5/preview_ui）：4 衣装、7 表情、12 滑块布局正常无溢出。
+  · 真实游戏窗口截图：主界面角色卡、♥ 互动页（摸头→开心，腮红+爱心）、双修舞台（热感）全部正常。
+  · 重录 442 帧 / ~17.7s：预览/凌霜Live2D/6_动作展示_素颜版.mp4 与 .gif（旧 5_修正版* 已删除）；
+    新静态对照：1_素颜表情对照.jpg、2_参数台界面.jpg（旧贴片对照图 1/2 已删，3 号全身图是原画仍保留）。
+  · 临时脚本 / 帧 / 截图 / _chk5 / 测试存档全部清理，ComfyUI 未启动。
+· 代价（如实说明）：不再有眨眼、闭眼、换嘴型、笑眼；表情差异比以前克制。换来的是五官永远和原画一致、
+  不崩不花。若以后要真正的表情变化，正确路线不是 AI 重贴图，而是给凌霜补画分部件图（眼白/瞳孔/
+  上下睫毛/眼睑皮肤/上唇/下唇/口腔/舌），再做局部变形或帧切换。
+二十三、v4.9 动作协调版：整卡动作方向一致 / 节律统一 / 幅度收敛（2026-12-21）
+· 用户反馈：「动作看着怎么这么不协调呢」。
+· 根因（逐条对 v4.8 代码核算）：
+  1) 反向抵消：鼠标向右时 sx=+9px，但 ang_z=-look_x*0.30、body_z=-look_x*0.22 让旋转朝反方向（头顶约 -7px），
+     头部净位移只有约 +2px，而脚底（支点处）+16px —— 脚比头动得多，看起来像被拽着脚走；
+  2) 支点在脚底 (432,1140) 且多路旋转直接相加（ang_z*1.6 + ang_y*0.5 + body_z*1.9 + body_x*0.5 +
+     bounce*0.7 + wind），最大可到 3.5°+，绕 840px 长力臂甩出 → 头顶位移 50px+，整张立绘像硬纸板；
+  3) 待机漂移用了 0.37 / 0.43 / 0.47 / 0.52 / 0.61 / 0.77 / 0.83 rad/s 七个互不相关的频率叠在平移与旋转上 → 无规律乱漂；
+  4) 说话点头 talk*sin(t*8.6) 是 1.37Hz 的来回复摆，且相位用全局时间（按下瞬间可能从负相位起步）；
+  5) 点击/切表情回弹带 bounce*0.7° 的斜向旋转而不是上下轻沉；低头 ang_y 还带 +0.5° 横偏。
+· 改法（scripts/live2d_model.gd 重写动作层，对外接口与调用方均不变）：
+  · 支点上移到衣摆着地处 PIVOT=(432,990)：sway 0.95° 时头顶约 15px、下摆约 2.5px（不滑）；
+  · 幅度常量集中：M_SWAY_X=2.0 / M_SWAY_ROT=0.95° / M_BOB_Y=12 / M_TILT_ROT=1.6° / M_BODY_X=14 /
+    M_BODY_ROTX=0.18° / M_BODY_Z=1.05° / M_BODY_SX=1.6 / M_BREATH_SC=0.011 / M_BOUNCE_Y=10 /
+    M_BOUNCE_SC=0.008 / M_NOD_Y=9；
+  · 每轴单一来源、方向一致：look_x → ang_x(sway) + gaze_x（同为 +），look_y → ang_y(bob) + gaze_y（同为 +），
+    删除 -look_x / -look_y / body_x 的反向旋转项；自动模式 body_x = body_z = 0；
+  · 表情 bias 保持原符号只做幅度适配；lean 改走 ang_z 歪头通道（M_TILT_ROT=1.6°）：
+    happy 0.17 / shy -0.21 / angry 0.27 / sad -0.25 / tease 0.07 / moan 0；
+  · 漂移全部锁在呼吸相位：drift_s = 0.24*sin(breath_phase*0.5)（8.4s 一个来回 = 呼吸半频）、
+    drift_b = 0.05*sin(breath_phase*0.5 + 2.0)，由 set_wind / 微风勾选开关；
+  · 说话/喘息点头：独立节拍 _nod_phase += dt*TAU*(1.35 + 0.55*arousal)，down = 0.5 - 0.5*cos(phase) 单向 0→1，
+    sy += _nod_env*M_NOD_Y*down（最多下压 9px），不再有旋转与负相位抖动；
+  · 点击回弹改垂直轻沉：sy += _bounce*10、sc -= _bounce*0.008，初速 9.0（点击 set_bounce）/ 2.4（切装切表情）；
+  · l2d_common.gdshaderinc 默认 u_pivot 同步改 (432,990)；l2d_preview.gd 底部说明改新描述。
+· 验证：
+  · Godot --check-only：live2d_model.gd、l2d_preview.gd 均通过；
+  · 实窗录 490 帧 / 19.6s（--fixed-fps 25，frame_post_draw 逐帧存 PNG；临时脚本 _rec_l2d 已删）；
+  · 亮像素质心量测（1152×720 截屏像素，相对待机基准）：look_R 头 +2.07 / 脚 +0.72；look_L 头 -3.38 / 脚 -0.73；
+    body_z+ 头 +3.79 / 脚 +0.22；body_z- 头 -6.61 / 脚 -0.41 —— 头在动、下摆几乎不动，方向一致；
+  · 抽帧核对 look / tilt / talk 三段连续帧：点头为单向下压、无左右斜切；7 表情五官仍为原画同一双眼；
+  · 交付：预览/凌霜Live2D/6_动作展示_协调版.mp4 与 .gif（旧 6_动作展示_素颜版.* 已删）。
+· 局限与回退：整卡刚性变换无法只动头不带动身体；要「只歪头 / 只转头 / 只动肩」仍需给凌霜补画分部件
+  （头发束、头颈分界、肩袖）。当前模型已按通道（sway / bob / tilt / body）拆好，补图后可直接接。
+  v4.8 动作层备份：scripts.bak-before-v49_live2d_model.gd；预览脚本备份：scripts.bak-before-v49_l2d_preview.gd。
+二十四、v5.0 自然动作版：按 Live2D Cubism / 迪士尼 12 原则重做动作层（2026-12-21）
+· 用户反馈：「你是不是不会调啊 不行从网上学学呢」——v4.9 只修了几何一致性（方向不打架），动作仍是
+  指数平滑逼近 + 单相位正弦，观感机械。v5.0 按公开资料重写动作层，对 char2d / dual_play / char_view /
+  pet_mode 等调用方零改动（Live2DModel 对外接口不变）。
+· 参考（网上核过）：
+  1) Live2D Cubism SDK 手册 CubismBreath 默认参数：ParamAngleX 周期 6.5345 / ParamAngleY 3.5345 /
+     ParamAngleZ 5.5345 / ParamBodyAngleX 15.5345 / ParamBreath 3.2345 —— 各轴周期错开、不锁同一相位；
+  2) Cubism 物理调参经验：输入幅度收窄、先稳阻尼再谈幅度、避免多输入叠同一输出造成抖动；
+  3) 迪士尼 12 原则（AnimSchool / sprite 教程）：follow-through & overlap（头晚 1~2 帧跟上、脚锚定）、
+     ease-in-out、squash & stretch、非匀速 timing；
+  4) 2D 待机常规：双脚在锚点上不动、只让上身/头动、布料头发最后跟。
+· 改法（scripts/live2d_model.gd，v5.0）：
+  · 新增内部类 class Spring（二阶阻尼弹簧：a = -2ζωv - ω²(x-t)），step 内按 ≤8ms 子步积分
+    （n = ceil(dt/0.008)），保证 25fps 录屏与 60fps 实机的弹簧曲线一致、不为大 dt 砍掉峰值；
+  · 通道与参数：sway ω=5.0 ζ=0.62；bob ω=5.5 ζ=0.70；tilt ω=3.8 ζ=0.55；body_x/z ω=3.0 ζ=0.80；
+    gaze ω=16 ζ=0.85；预览滑块手动模式统一 ω=14 ζ=0.90（跟手、无回弹）；
+  · 待机微动（乘 _wind，各轴独立周期）：sway 0.18·sin(2πt/6.53)；bob 0.10·sin(2πt/3.53+0.7)；
+    tilt 0.14·sin(2πt/5.53+1.9)；body_x 0.10·sin(2πt/15.53+0.4)；
+  · 呼吸（BREATH_PERIOD=3.6s，INHALE_FRAC=0.40）：_br_curve(ph) 三角相位 + cos 缓动 = 吸气 40% 周期、
+    呼气 60%；再叠加 overlap 项 sy += (_br_curve(breath_phase-0.55)-0.5)·M_HEAD_LAG_Y(3.5px)
+    —— 头比胸廓晚约 0.16s 跟上；
+  · 视线两级：_look_x/_look_y 用 _sm(rate=9) 先走，头 sway/bob 走 ω=5 弹簧后到；随机跳视
+    saccade：每 randf(2.6~5.2)s 在 ±0.28/±0.18（→ ±0.56/±0.25px）内换一次目标；
+  · 说话/喘息：_nod_phase 累加 TAU·(1.55+0.50·arousal)，down=_br_curve(_nod_phase)（非对称下压），
+    sy += env·9.0·down；另加次级轻摇 sx += env·1.4·sin(_nod_phase·0.5)；
+  · 点击/切装回弹：弹簧 k=170 c=8.5（ω≈13, ζ≈0.33），初速 set_bounce 12.0·strength / 切装切表情 3.0；
+    位移 sy += _bounce·10；squash & stretch：sc_y *= 1 - _bounce·0.014、sc_x *= 1 + _bounce·0.007；
+  · scripts/shaders/l2d_common.gdshaderinc：uniform float u_scale → uniform vec2 u_scale（x/y 分开，
+    逆映射除以 max(u_scale, vec2(0.2))）；默认 u_pivot (432,990) 不变。
+· 验证：
+  · --check-only 通过；实窗录 490 帧 / 19.6s（--fixed-fps 25，_rec_l2d 临时脚本已删；录制时
+    root.gui_disable_input=true 防止系统鼠标误点按钮——上一轮曾出现录制中途衣装被点掉的假象）；
+  · 质心量测（1152×720 像素，相对待机基准）：look_R 头 +2.99 / 脚 +1.26；look_L 头 -2.65 / 脚 -0.89；
+    tilt± 头 ±6.9~7.1 / 脚 ±0.2；body 头 +4.03 / -6.73，脚 ≤0.51；
+  · 点击回弹（t=2.2s）全身质心 y：401.44 → 403.30（下沉，f55）→ 400.99（回弹过冲，f62）→ 衰减回 401.9；
+  · 抽帧核对：点击时下沉+回弹无变形；look/talk 段 10 连帧动作连续、方向一致、下摆稳定。
+  · 交付：预览/凌霜Live2D/7_动作展示_自然版.mp4 与 .gif（旧 6_动作展示_协调版.* 已删）。
+· 代价 / 回退：弹簧带过冲，表情切换/鼠标划动时头会有 1 次轻微回弹（刻意保留，幅度 6~9%）；
+  squash & stretch 在回弹瞬间有 y 压 1.4%、x 扩 0.7% 的瞬时形变（保体积近似，静止时恒为等比）。
+  v4.9 备份：scripts.bak-before-v50_live2d_model.gd、scripts.bak-before-v50_l2d_common.gdshaderinc。
+二十五、v6.0 部件分层版：12 层骨骼 + 真眨眼 + 部件级表情（2026-12-21）
+· 背景：用户看了路线 C 的 moc3 反馈「感觉效果不佳」——其原因一是 Editor 自动排版把 2048 层缩到 40% 且
+  未绑 Deformer/参数（静态），二是整卡方案始终「只能整张动」。于是改用路线 C 拆好的 12 层直接驱动。
+· 素材：tools/live2d_c/step4_parts.py → art/live2d_parts/linshuang_{0..3}/{01_body,02_sword,03_hair_back,
+  04_face,05_brow_L,06_brow_R,07_eye_L,08_eye_R,09_mouth,10_hair_front,11_hand_L,12_hand_R}.png（1024×1403）。
+  关键处理：① alpha 预乘后 INTER_AREA 缩到 1024（避免透明黑 RGB 混入）；② 距离变换把最近有效颜色填满
+  alpha=0 区域（RGB bleed，否则 Godot 过滤出黑边）；③ 需互相压边的层（sword/hair_back/face/hair_front/
+  双手）alpha 外扩 2px（5×5 椭圆）+ 高斯 0.55 羽化——两层各带半透明羽化边直接相接会叠出黑缝（实测 5539px 缺口）。
+  眉/眼/嘴不扩（下面压着不透明的 04_face，扩了睫毛会变粗）。
+· 代码：scripts/live2d_model.gd 重写为骨骼树（对外接口不变）：
+  · body_bone（pivot 432,1040）：01_body + 垫底整图（art/cut/char/linshuang_<u>_fg.png，防错位露背景）；
+    变换 = 重心平移 body_x*10px + 侧倾 body_z*1.10° + 呼吸缩放(1±0.0065/0.003) + 点击回弹(y+10*_bounce,
+    sx+0.005, sy-0.012)。
+  · sword_bone（挂 body 下，pivot 703,800）：弹簧 ω=4.5 ζ=0.42 跟踪 -(body_z*0.95+body_x*0.35)+微风。
+  · hair_bone（pivot 330,150）：根跟随 head*0.70，旋转弹簧 ω=4.2 ζ=0.45 跟踪 ang_x*1.7+ang_z*0.8+微风 0.55°。
+  · head_bone（pivot 452,425）：position=(ang_x*7 + 说话次级, ang_y*9 + 表情 head_dy + 点头 9*down + 呼吸
+    overlap 3.5*lag)，rotation=ang_x*1.35°+ang_z*2.30°；子层 face/brows/eyes/mouth/hair_front/fx。
+  · 五官：相对前发视差滑移 ang_x*2.2px；眉各自绕眉心旋转/平移（RIG_EXPR 表）；眼层绕眼心竖缩放
+    = eye_sy(表情) * (1-0.94*_blink)；视线 = 眼层整体微移(±1.1/0.8px)；嘴纵缩放 mouth_sy*(1+0.16*_talk)。
+  · 眨眼：_update_blink() 每 1.9~4.8s 一次（觉醒时更快），单次 0.24s：0→0.36 闭合 / 0.36→0.52 闭住 /
+    0.52→1 睁开；预览台新增「闭眼（眨眼）」滑块（手动模式）。
+  · 手：hand_l_bone / hand_r_bone 与身体同一变换（pivot 1040），在头骨之后绘制保证最上层。
+  · fx（腮红/泪/汗）：挂 head_bone 内，材质 u_shift=0/u_rot=0/u_scale=1 → shader 画在画布坐标，
+    随头骨整体变换，不再需要整卡 warp。
+· 表情表 RIG_EXPR（眉 dy/rot、eye_sy、mouth_sy、head_dy）：
+  idle 全 0/1；happy 眉-1.6px 外挑3° eye .86 mouth 1.07 头-1.5；shy 眉+0.5 内压2° eye .92；
+  angry 眉+2.2 内下压8° eye .90 头+1.2；sad 眉内上挑8° eye .84 头+2.4；tease 右眉-2.2 eye .88 头-0.6；
+  moan 眉-1.8 内挑4° eye .58 mouth 1.14 头-2.0。
+· 验证：--check-only 通过；--headless --import 0 ERROR；预览/主场景无头启动无脚本错误；探针 21 状态
+  （idle/ax±/az/ay±/body/breath±/blink .5&1/talk/7 表情/und1-3）渲染逐张核对：无黑缝、无露底、四套衣装正常；
+  实窗录 500 帧 / 20s（--fixed-fps 25，_rec_rig 临时脚本已删）→ 9_部件版_动作展示.mp4(3.8MB)/gif(7.5MB)。
+· 已知限制：① 没有闭眼/张口差分美术，眨眼=眼层竖向压扁（眼形是原画那双眼被压扁），嘴只能微缩放；
+  ② 后发整束绕一个支点摆（未拆成多束）；③ 前发含发冠与鬓发同一层，只能微旋 ±0.95°；
+  ④ 转头是头组绕颈根整体旋转+五官滑移，不是透视重绘——大幅转头会露馅，幅度已压在 1.35°+7px。
+· 回退：v5.0 备份 scripts.bak-before-v60_live2d_model.gd、scripts.bak-before-v60_l2d_preview.gd。
+二十六、v6.1：2.5D 流畅度 P0（char2d.gd）+ 审计报告落地（tests / requirements / 原子写 / gdignore）（2026-12-21）
+· 依据：用户转来《合欢宗_2.5D角色流畅度优化方案.md》与《合欢宗_代码缺点审计报告.md》（后者基于旧 HEAD 04d9df4）。
+· 2.5D P0（scripts/char2d.gd，只影响 白芷/小满/沧澜/幽姬 的网格着色器路径；凌霜走 live2d_model.gd 不受影响）：
+  1) SHADER_CODE 重写：uniform time/move/amp/freq；呼吸 sin(tt*1.5) 只在胸口带 exp(-((UV.y-0.49)/0.14)^2) 横向
+     0.007*br 张开 + 上半身轻抬 0.0032；脸部椭圆权重 (0.5,0.22)/(0.16,0.155) 把变形压到 0.35；主体慢弯
+     0.005*sin(tt*0.9-UV.y*1.1)*up²；头顶发梢 0.0035*sin(...-0.55) 晚半拍；删除 h*2.4 / h*6.0 / UV.x*5.0 三项。
+  2) GDScript：新增 _click_t/_move_amt；_ready 改 set_process(true)；_process 每帧 t+=min(dt,0.05)，
+     _move_amt 指数趋近 (1-exp(-3dt))，animate 关掉后平滑归位并在完全静止时停止重绘；
+     点击只记 _click_t=t（不再 _press/_wob 硬切）；_draw 删掉 bob/双频旋转/abs(sin)，改脚底锚定：
+     breathe_y=1+0.003*sin(1.5t+phase)*amp（happy 加 sin²*1.0%），rot=sin(0.9t+phase)*0.004*amp+click_rot，
+     click_rot=sin(15ct)e^{-4ct}*0.018，click_scale=1+0.03(1-e^{-16ct})e^{-3ct}；th=DH*s*click_scale*breathe_y，
+     pivot=(中线, bottom_y)。_draw_mesh 传 time/move/phase/amp/freq。
+  3) CHAR_PARAMS：linshuang 0.80/1.00、baizhi 1.15/1.00、xiaoman 1.30/1.08、canglan 1.00/0.94、youji 1.00/0.92。
+  4) art/char 18 张 + art/pose 21 张 .import 设 mipmaps/generate=true（其中 14 个原为 false 已改，余下本就 true）。
+  5) 实测（白芷 360x440，绿幕底，60fps 360 帧）：idle 脚底 y 位移 0.0px、头顶 1px、头区质心 x 3.19px；
+     点击 底 0px、宽 322→331(+2.8%)→t=3.1s 回到 321；happy 底 0px；animate=false 后宽 323→321 平滑无跳变。
+     关键帧实拍：预览/2.5D优化_白芷动效关键帧.jpg。
+· 审计报告处置：
+  · 已修（本轮）：tests/run_tests.gd 入库（104 项全 PASS，tests/README.md 列对照表；tests/run_tests.cmd 一键跑）；
+    tools/requirements.txt；repack_cg_strips.py 原子写；art/live2d_src/.gdignore（192MB 离线分层源不再导入）。
+  · 已修（前几轮，报告基于旧提交未反映）：main.gd 已拆为 main(486)/main_ui/flow/ui_kit/screens/cg_view/char_view/pet_mode/
+    save_service/audio_director 等；存档原子写；语音 v2 单真源 57 条校验；动态 CG 5×2。
+  · 校正：报告建议 art/cut/ 加 .gdignore —— 当前运行时仍引用 art/cut/char/*_fg|_bg.png 与 art/cut/pose/*.png，
+    不能整目录忽略；只对真离线的 art/live2d_src/ 加了 .gdignore。
+  · 仍待办：dual_play 体位四平行数组合并+POSE_IDS 与 Python 共源；FLIP_*/热区像素魔数配置化；事件显式 bg（实测 0/30，
+    全走 _bg_for_title 标题映射）；CHARS.art 死字段；export_presets.cfg/图标/LICENSE/.gitattributes；v1 备份残留 .import
+    与 scripts/dual_lines_v1.gd；直下标统一 .get；cutout_chars post 缺缓存防御；图片导入压缩档位实测。
+· 回退：scripts.bak-before-v61_char2d.gd（v6.0 char2d）。
+二十七、v6.2 任务单第 1 步（P0）核对 + 补齐两处缺失本地补丁（2026-12-21）
+· 依据《给DS_合欢宗下一步任务单.md》第 0/1 步。现场与任务单描述的差异：
+  1) 任务单说本地应有两处未提交补丁，实际工作区都没有：
+     a) 启动游戏.cmd 与 HEAD 一致，仍是字面 /r/n 换行（set GODOT 那行后面接 /r/nif not exist，把后续整行拼坏），
+        路径写成双斜杠、无 GODOT_EXE 支持。→ 已按任务单重建：GBK + CRLF、单反斜杠 D:\tools\godot\Godot_v4.8-stable_win64.exe、
+        增加 if defined GODOT_EXE set GODOT=%GODOT_EXE%、缺失时中文提示并以 1 退出；把 start 换 echo 干跑验证输出
+        WOULD_START "D:\tools\godot\Godot_v4.8-stable_win64.exe" --path ...（rc=0）。
+     b) README_使用说明.txt 第 314 行仍写 CFG 5.0。→ 已改 CFG 5.2（与 tools/gen_pose_art.py 默认 cfg=5.2 一致；CRLF 保持）。
+  2) 任务单第 1 步的 P0 改动已在上一轮 v6.1 落到 scripts/char2d.gd 与 39 个 .import，本轮只对齐两处精度：
+     - 脸部椭圆中心 (UV.y - 0.22) → (UV.y - 0.218)（设计中心 180,96 → 96/440 = 0.218）；
+     - 呼吸纵向轻抬一项补乘 rigid（脸部变形整体 ×0.35，之前只有横向呼吸与主体弯乘了 rigid）。
+     逐项核对在位：uniform time/move/amp/freq（无全局 TIME）、无 h*6.0 / UV.x*5.0 两条高频、胸口高斯呼吸
+     0.007@1.5、主体慢弯 0.005*sin(tt*0.9-UV.y*1.1)*up²、头顶滞后 0.0035（-0.55rad）、脚底锚定
+     bottom_y = _oy + DH*_s、呼吸缩放 1+0.003*sin(t*1.5+phase)*move、旋转 0.004rad、happy sin²*0.010、
+     点击 sin(ct*15)*exp(-ct*4)*0.018 / 1+0.03*(1-exp(-ct*16))*exp(-ct*3)、_click_t/_move_amt、t+=minf(delta,0.05)、
+     _ready set_process(true)、_draw_mesh 传 time/move；art/char 18 + art/pose 21 张 .import 均 mipmaps/generate=true。
+· 复测（Godot 4.8 stable，实窗 + 无头）：
+  - --check-only --script res://scripts/char2d.gd 通过；--headless --import ERROR 0；
+  - tests/run_tests.gd → === 结果：PASS 104 / FAIL 0 ===（rc=0）。
+  - 探针（白芷 360×440，绿幕底，60fps 446 帧 / 7.4s；另跑 30fps 224 帧；时间线 0-2.0 待机 / 2.00 起每 0.15s 连点 3 次 /
+    4.0 happy / 5.2 回 idle / 6.0 animate=false 淡出 / 7.4 停）：
+    · 脚底：bbox 底边恒为 y=439.0，全程 range 0.00px（60/30fps 相同）；脚底 12 行质心 y 波动 0.17px（取整噪声）；
+    · 待机 0.3-1.95s：头顶 range 1.00px = 0.23% 身高（身高 439px，限值 1.5%）；bbox 顶被卡边截在 y=0（立绘满 440 画布）；
+      宽度 range 4px（含旋转/取整）；头区顶 25 行质心 x 摆幅 3.10px；
+    · 五官漂移（相位相关，脸框 142,94-206,150，参考 t=0.5s）：待机屏幕位移 max 1.85px（dy -1.84..0.02，dx -0.79..0.23）；
+      相对头发框 150,22-228,70 的非刚性差 max 0.81px（mean 0.45）→ 在 1~2px 内；
+    · 单击（t=2.0）：脸 dy 峰值 -7.76px 出现在 +0.083s；宽度 324→330~332（+1.8~2.5%），峰值在 +0.10~0.25s；
+      之后单调衰减、无二次过零；按公式残留 0.6s 时缩放 +0.50%（头顶 2.2px / 脸 1.6px）、1.0s 时 +0.15%（0.66px）；
+      连点 3 次（0.15s 间隔）为峰值叠加，30fps 峰值仍在 +0.10s；
+    · happy 4.0-5.2s：头顶 1.00px、脚底 0.00px、宽度 range 6px；五官相对头发非刚性 max 1.47px；
+    · 淡出 6.0s 起：逐帧最大台阶 宽度 1px / 头顶 0px（无跳帧），7.0-7.4s 各量 range 全部 0.00；
+    · 30fps 与 60fps 全部指标一致（头顶 1.00、脚底 0.00、点击峰 +0.10s、待机脸漂移 max 1.87 vs 1.85px）。
+  - 关键帧拼图归档：预览/2.5D优化_P0验收_白芷关键帧.jpg（idle / click peak / decay / settled / happy / fade / rest）。
+· 未由我验证（留给用户在真窗口看）：主界面与角色特写的 10 秒主观观感录屏（命令见汇报）。
+· 备注 / 差异：char2d.gd 已带 v6.1 写入的 CHAR_PARAMS（每角色 amp/freq，任务单第 4 步第 2 条内容），
+  白芷 amp=1.15 已计入上述实测；若要求 P0 纯公式（全员 amp=1）可把表里值改 1.0。任务单第 2 步（tests/ 入库）也已在
+  v6.1 完成，本次只复跑。后续第 3 步起未动，等确认。
+· 回退：scripts.bak-before-v61_char2d.gd（v6.0 char2d）；启动游戏.cmd 可由 HEAD 恢复（不推荐，旧版换行是坏的）。

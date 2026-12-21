@@ -32,7 +32,10 @@ def repack(path, src_cols, src_rows, dst_cols, dst_rows):
     for i, fr in enumerate(frames):
         c, r = i % dst_cols, i // dst_cols
         out.paste(fr, (c * FW, r * FH))
-    out.save(path, quality=95, subsampling=0)
+    # 原子写：先写同目录临时文件，成功后再 os.replace 覆盖，避免中途中断损坏图集
+    tmp = path + ".tmp.jpg"
+    out.save(tmp, quality=95, subsampling=0)
+    os.replace(tmp, path)
     return True
 
 

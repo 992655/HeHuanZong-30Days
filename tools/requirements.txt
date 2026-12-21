@@ -1,0 +1,17 @@
+# 合欢宗 · Python 工具链依赖（tools/ 下脚本使用）
+# 基础（几乎所有工具都要）
+pillow>=10.0
+numpy>=1.24
+requests>=2.31
+# 抠图 / 差分（tools/cutout_chars.py、gen_pose_art.py）
+opencv-python>=4.8
+scipy>=1.10
+torch>=2.1
+torchvision>=0.16
+transformers>=4.38
+timm>=0.9
+segment-anything>=1.0          # 或 git+https://github.com/facebookresearch/segment-anything.git
+psd-tools>=1.9                 # 路线 C 分层 PSD（tools/live2d_c/）
+spandrel>=0.3                  # 超分（tools/live2d_c/step1_upscale.py，加载 4x-AnimeSharp.pth）
+# 生成式模型（BiRefNet / big-lama 等权重）与 ComfyUI 依赖体积大，按 README「素材工具链」另装；
+# 语音工具还依赖本机 Qwen3-TTS 服务（127.0.0.1:9880）与 ffmpeg（PATH 或 FFMPEG 环境变量）。

@@ -18,6 +18,8 @@ const VOICE_DIR := "res://voice/dual/"
 const POSE_NAMES := ["站立相拥", "怀抱坐姿", "跨坐骑乘", "侧卧缠绵", "俯身背入", "仰卧抬腿"]
 const POSE_IDS := ["standing", "lap", "cowgirl", "side", "doggy", "missionary"]
 const POSE_ART_DIR := "res://art/pose/"
+const CUT_CHAR_DIR := "res://art/cut/char/"
+const CUT_POSE_DIR := "res://art/cut/pose/"
 const POSE_DESC := [
 	"站在窗前，她背靠着你，你从身后搂住她的腰，抵着她一点点磨",
 	"把她抱坐在腿上，面对面慢慢往下沉，腿根贴得没有一丝缝",
@@ -27,12 +29,15 @@ const POSE_DESC := [
 	"她仰躺着，腿被架到你肩上，整个人被压到最深的地方",
 ]
 # 抽送档位：0 停手，1 慢，2 稳，3 快，4 狂
+const AROUSAL_START := 18.0
+const AROUSAL_CLIMAX := 26.0
+
 const PUMP_LEVELS := [
 	{"name": "停", "rhythm": 0.0, "bpm": 0.0, "moan_db": -60.0, "add": 0.0},
-	{"name": "慢", "rhythm": 0.42, "bpm": 0.82, "moan_db": -7.0, "add": 0.35},
-	{"name": "稳", "rhythm": 0.68, "bpm": 1.00, "moan_db": -3.5, "add": 0.55},
-	{"name": "快", "rhythm": 0.88, "bpm": 1.18, "moan_db": -1.5, "add": 0.80},
-	{"name": "狂", "rhythm": 1.00, "bpm": 1.42, "moan_db": 0.0, "add": 1.10},
+	{"name": "慢", "rhythm": 0.42, "bpm": 0.82, "moan_db": -7.0, "add": 0.28},
+	{"name": "稳", "rhythm": 0.68, "bpm": 1.00, "moan_db": -3.5, "add": 0.45},
+	{"name": "快", "rhythm": 0.88, "bpm": 1.18, "moan_db": -1.5, "add": 0.68},
+	{"name": "狂", "rhythm": 1.00, "bpm": 1.42, "moan_db": 0.0, "add": 0.95},
 ]
 
 # 体位：POV 差分图（art/pose/<id>_<pose>.png）按同一套节拍缩放/轻摆；没有差分图时退回立绘取景
@@ -46,23 +51,23 @@ const POSES := [
 ]
 
 const ACTIONS := [
-	{"id": "touch_head", "label": "摸头", "cat": "touch", "gain": 4.0, "und": 0, "enter": 0,
+	{"id": "touch_head", "label": "摸头", "cat": "touch", "gain": 3.0, "und": 0, "enter": 0,
 		"details": ["指腹顺着她的发根揉下去，她眯起眼，喉咙里溢出一声轻哼", "你扣住她的后脑往自己怀里带，她顺着你的力道仰起脸，眼神都软了"]},
-	{"id": "touch_chest", "label": "摸胸", "cat": "touch", "gain": 7.0, "und": 0, "enter": 0,
+	{"id": "touch_chest", "label": "摸胸", "cat": "touch", "gain": 5.5, "und": 0, "enter": 0,
 		"details": ["掌心覆上去用力揉捏，隔着衣料把乳尖捻硬，再两指夹住轻轻一拧", "一手一只揉得变了形，指缝夹着乳尖往上提，她整个人都软下去"]},
-	{"id": "touch_legs", "label": "摸腿", "cat": "touch", "gain": 6.0, "und": 0, "enter": 0,
+	{"id": "touch_legs", "label": "摸腿", "cat": "touch", "gain": 4.5, "und": 0, "enter": 0,
 		"details": ["手掌贴着大腿内侧一路往上摸，指尖蹭过那片已经发潮的软肉", "你扣住她的膝弯往两边分，拇指按着腿根内侧打圈，她腿抖了一下"]},
-	{"id": "touch_secret", "label": "摸秘处", "cat": "touch", "gain": 10.0, "und": 1, "enter": 0,
+	{"id": "touch_secret", "label": "摸秘处", "cat": "touch", "gain": 8.0, "und": 1, "enter": 0,
 		"details": ["指尖探进裙底，拨开薄薄一层阻隔，按住那颗小核打圈，圈圈都带出水声", "两根指腹贴着湿滑的缝来回蹭，蹭得她夹紧了腿又忍不住松开"]},
-	{"id": "kiss", "label": "吻", "cat": "kiss", "gain": 7.0, "und": 0, "enter": 0,
+	{"id": "kiss", "label": "吻", "cat": "kiss", "gain": 5.5, "und": 0, "enter": 0,
 		"details": ["扣住她的后颈吻下去，舌头撬开齿关缠上去，吻得她喘不上气", "你含住她的下唇轻轻咬，再舔进去，把她嘴里的呜咽全堵回去"]},
-	{"id": "lick", "label": "舔", "cat": "lick", "gain": 11.0, "und": 1, "enter": 0,
+	{"id": "lick", "label": "舔", "cat": "lick", "gain": 8.5, "und": 1, "enter": 0,
 		"details": ["低头把乳尖含进嘴里，舌尖一圈圈绕着顶，再一路往下舔，埋进她腿间", "嘴唇顺着锁骨往下，舌尖沿着腰线打转，最后停在那片湿软上细细地舔"]},
-	{"id": "finger", "label": "扣", "cat": "finger", "gain": 13.0, "und": 2, "enter": 0,
+	{"id": "finger", "label": "扣", "cat": "finger", "gain": 10.5, "und": 2, "enter": 0,
 		"details": ["两指并拢插进去，屈起指节在里面一下一下地抠，抠得她又湿又颤", "指腹压着里面那块凸起碾磨，拇指还在外面按着核，前后一起夹"]},
-	{"id": "enter", "label": "入", "cat": "enter", "gain": 15.0, "und": 2, "enter": 0,
+	{"id": "enter", "label": "入", "cat": "enter", "gain": 12.0, "und": 2, "enter": 0,
 		"details": ["扶着腰一寸寸顶进去，停一停让她适应，再整根没入，一下比一下重", "把你抵在入口磨了两下，腰一沉直接送到底，她整个人都绷紧了"]},
-	{"id": "double", "label": "双穴", "cat": "double", "gain": 19.0, "und": 3, "enter": 1,
+	{"id": "double", "label": "双穴", "cat": "double", "gain": 15.0, "und": 3, "enter": 1,
 		"details": ["前穴含着你抽送，后穴被一指一节慢慢开拓，两边一起被填满", "你在前面慢慢磨，后面又探进去一根，前后都塞得满满的，她话都说不成句"]},
 ]
 
@@ -145,12 +150,12 @@ class ArousalBar extends Control:
 		draw_string(f, Vector2(10.0, size.y - 6.0), "快感  %d / 100" % int(round(value * 100.0)), HORIZONTAL_ALIGNMENT_LEFT, size.x - 20.0, 14, Color(1.0, 0.97, 0.92))
 
 
-var main: Node = null
+var main = null
 var char_id := "linshuang"
 var char_name := "凌霜"
 var replay_mode := false
 var und := 0
-var arousal := 26.0
+var arousal := AROUSAL_START
 var enter_count := 0
 var climax_count := 0
 var pose_idx := 0
@@ -172,7 +177,10 @@ var _moan_cache: Dictionary = {}
 var _shake := 0.0
 
 var portrait: Control = null
+var char_bg: TextureRect = null
+var pose_bg: TextureRect = null
 var pose_img: TextureRect = null
+var _layer_tex: Dictionary = {}
 var stage: Control = null
 var panel: Panel = null
 var heat_rect: ColorRect = null
@@ -229,15 +237,34 @@ func _build() -> void:
 	stage.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(stage)
 
+	# 舞台背景层（分层抠图：art/cut/char/<id>_<und>_bg.png；没有素材时退回纯色底）
+	char_bg = TextureRect.new()
+	char_bg.position = Vector2.ZERO
+	char_bg.size = Vector2(STAGE_W, STAGE_H)
+	char_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	char_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	char_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(char_bg)
+
 	portrait = Char2D.new()
 	portrait.position = Vector2.ZERO
 	portrait.size = Vector2(STAGE_W, STAGE_H)
 	portrait.interactive = true
 	portrait.animate = true
+	portrait.use_cutout = true
 	stage.add_child(portrait)
 	portrait.part_clicked.connect(_on_body_part)
 
 	# 体位差分图（进「入」后覆盖立绘，切体位就换图；没有对应图时退回立绘动画）
+	pose_bg = TextureRect.new()
+	pose_bg.position = Vector2.ZERO
+	pose_bg.size = Vector2(STAGE_W, STAGE_H)
+	pose_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pose_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pose_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pose_bg.visible = false
+	pose_bg.pivot_offset = Vector2(STAGE_W * 0.5, STAGE_H * 0.55)
+	stage.add_child(pose_bg)
 	pose_img = TextureRect.new()
 	pose_img.position = Vector2.ZERO
 	pose_img.size = Vector2(STAGE_W, STAGE_H)
@@ -336,14 +363,14 @@ func _build() -> void:
 		sb2.custom_minimum_size = Vector2(92, 38)
 		speed_btns.append(sb2)
 
-	var hint := _label(panel, 22, 541, 554, 18, "脱到哪层决定能做哪些事：摸/吻随时 · 秘处/舔需褪外袍 · 扣/入需中衣 · 双穴需寝衣且先入过一次", 10, Color(1, 1, 1, 0.5))
+	var hint := _label(panel, 22, 540, 554, 20, "脱衣解锁：摸/吻 随时 · 秘处/舔 需外袍褪下 · 扣/入 需中衣 · 双穴 需寝衣且已入；狂档高潮会过载停抽", 10, Color(1, 1, 1, 0.5))
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	btn_end = _btn(panel, "结束 · 结同心契", _on_end, true, 16)
-	btn_end.position = Vector2(20, 560)
+	btn_end.position = Vector2(20, 572)
 	btn_end.size = Vector2(360, 48)
 	btn_skip = _btn(panel, "跳过互动", _on_end, false, 14)
-	btn_skip.position = Vector2(392, 560)
+	btn_skip.position = Vector2(392, 572)
 	btn_skip.size = Vector2(186, 48)
 
 	fx = FxLayer.new()
@@ -361,7 +388,7 @@ func _build() -> void:
 	add_child(moan_player)
 
 
-func start(main_ref: Node, cid: String, replay: bool) -> void:
+func start(main_ref, cid: String, replay: bool) -> void:
 	main = main_ref
 	char_id = cid
 	replay_mode = replay
@@ -369,7 +396,7 @@ func start(main_ref: Node, cid: String, replay: bool) -> void:
 	char_name = str(c.get("name", cid))
 	bg_cg.texture = _tex("res://cg/cg_dual_%s.png" % cid)
 	und = clampi(int(main.st.undress.get(cid, 0)), 0, Char2D.max_und(cid))
-	arousal = 26.0
+	arousal = AROUSAL_START
 	enter_count = 0
 	climax_count = 0
 	pose_idx = 0
@@ -385,6 +412,7 @@ func start(main_ref: Node, cid: String, replay: bool) -> void:
 	_audio_cache.clear()
 	_moan_cache.clear()
 	_pose_tex.clear()
+	_layer_tex.clear()
 	_line_cursor.clear()
 	_detail_i.clear()
 	if moan_player != null:
@@ -397,6 +425,10 @@ func start(main_ref: Node, cid: String, replay: bool) -> void:
 		fx.ring = 0.0
 		fx.queue_redraw()
 	portrait.set_look(cid, "shy" if und >= 2 else "idle", und)
+	if portrait.has_method("set_talking"):
+		portrait.set_talking(0.0)
+	if portrait.has_method("set_arousal"):
+		portrait.set_arousal(0.0)
 	say_lbl.text = "「点她身上，或者用右边的动作——她说什么，你都能听见。」"
 	say_name.text = char_name
 	detail_lbl.text = "◈ 先摸摸看，再一层层来。"
@@ -413,8 +445,19 @@ func _process(delta: float) -> void:
 	_update_pose_transform()
 	# 潮红：快感越高，脸越红、额头越湿
 	var heat: float = clampf((arousal - 22.0) / 78.0, 0.0, 1.0)
+	if main != null and main.audio != null:
+		main.audio.set_dual_intensity(clampf(arousal / 100.0, 0.0, 1.0))
 	if fx != null:
 		fx.heat = heat
+	# Live2D 模型（凌霜）：氛围 → 腮红/呼吸/泪汗；语音/喘声 → 嘴型开合（其他角色由 Char2D 自动忽略）
+	if portrait != null and portrait.has_method("set_arousal"):
+		portrait.set_arousal(heat)
+		var talk: float = 0.0
+		if voice != null and voice.playing:
+			talk = 0.55 + 0.35 * sin(t * 21.0) * sin(t * 7.3)
+		elif moan_player != null and moan_player.playing:
+			talk = 0.55 + 0.35 * sin(t * 19.0 + 1.0)
+		portrait.set_talking(clampf(talk, 0.0, 1.0))
 	if heat_rect != null:
 		heat_rect.color.a = 0.015 + 0.085 * heat
 	# 全身参与的高潮与抽送震动
@@ -455,12 +498,22 @@ func _update_pose_transform() -> void:
 	var pv: Vector2 = Vector2(cx * STAGE_W, cy * STAGE_H)
 	var shake_x: float = sin(t * 47.0) * 2.8 * rhythm + sin(t * 63.0) * 4.0 * _shake
 	var lift: float = -push * float(p["amp"]) * (0.35 + 0.65 * rhythm) * (1.25 if rhythm > 0.9 else 1.0)
+	# 背景层轻微视差 / 呼吸，人物层动得更多
+	if char_bg != null and char_bg.visible:
+		var bsc: float = 1.05 + 0.012 * sin(t * 0.8)
+		char_bg.scale = Vector2(bsc, bsc)
+		char_bg.position = Vector2(STAGE_W * 0.5, STAGE_H * 0.5) - Vector2(STAGE_W * 0.5, STAGE_H * 0.5) * bsc + Vector2(sin(t * 0.6) * 2.0, cos(t * 0.45) * 1.5)
 	if pose_img != null and pose_img.visible:
 		# 差分图已是成图取景：只做轻量呼吸/顶动，不再叠加 POSES 的立绘回退取景
 		var pz: float = 1.01 + 0.045 * push * rhythm
 		pose_img.scale = Vector2(pz, pz)
 		pose_img.rotation = 0.010 * sin(t * 1.1) + 0.012 * sin(t * 8.6) * rhythm
 		pose_img.position = Vector2(shake_x * 0.9, lift * 0.8)
+		if pose_bg != null and pose_bg.visible:
+			var bz: float = 1.005 + 0.022 * push * rhythm
+			pose_bg.scale = Vector2(bz, bz)
+			pose_bg.rotation = 0.005 * sin(t * 1.1) + 0.006 * sin(t * 8.6) * rhythm
+			pose_bg.position = Vector2(shake_x * 0.5, lift * 0.45)
 		return
 	portrait.pivot_offset = pv
 	var sc: float = z * (1.0 + 0.028 * push * rhythm)
@@ -472,9 +525,16 @@ func _update_pose_transform() -> void:
 func _pose_tex_get() -> Texture2D:
 	var key: String = "%s_%s" % [char_id, POSE_IDS[pose_idx]]
 	if not _pose_tex.has(key):
-		var path: String = "%s%s.png" % [POSE_ART_DIR, key]
+		var cut_path: String = "%s%s_fg.png" % [CUT_POSE_DIR, key]
+		var path: String = cut_path if ResourceLoader.exists(cut_path) else "%s%s.png" % [POSE_ART_DIR, key]
 		_pose_tex[key] = load(path) if ResourceLoader.exists(path) else null
 	return _pose_tex[key] as Texture2D
+
+
+func _layer_tex_get(path: String) -> Texture2D:
+	if not _layer_tex.has(path):
+		_layer_tex[path] = load(path) if ResourceLoader.exists(path) else null
+	return _layer_tex[path] as Texture2D
 
 
 func _update_pose_visual() -> void:
@@ -483,17 +543,43 @@ func _update_pose_visual() -> void:
 	var active: bool = enter_count > 0 and und >= 2
 	var tex: Texture2D = _pose_tex_get() if active else null
 	var show_pose: bool = active and tex != null
+	# 前戏差分：已脱到中衣及以下、但还没「入」时，显示该角色的半褪内袍 / 贴身前戏图
+	var pre_tex: Texture2D = null
+	if not show_pose and enter_count == 0 and und >= 2:
+		var prep: String = "%s%s_prelude.png" % [POSE_ART_DIR, char_id]
+		if ResourceLoader.exists(prep):
+			pre_tex = _layer_tex_get(prep)
+	var show_prelude: bool = (not show_pose) and pre_tex != null
+	var img_on: bool = show_pose or show_prelude
+	if char_bg != null:
+		var cbp: String = "%s%s_%d_bg.png" % [CUT_CHAR_DIR, char_id, und]
+		var cbt: Texture2D = _layer_tex_get(cbp) if ResourceLoader.exists(cbp) else null
+		char_bg.texture = cbt
+		char_bg.visible = cbt != null and not img_on
 	if show_pose:
 		pose_img.texture = tex
 		pose_img.visible = true
+		if pose_bg != null:
+			var pbp: String = "%s%s_%s_bg.png" % [CUT_POSE_DIR, char_id, POSE_IDS[pose_idx]]
+			var pbt: Texture2D = _layer_tex_get(pbp) if ResourceLoader.exists(pbp) else null
+			pose_bg.texture = pbt
+			pose_bg.visible = pbt != null
+	elif show_prelude:
+		pose_img.texture = pre_tex
+		pose_img.visible = true
+		if pose_bg != null:
+			pose_bg.texture = null
+			pose_bg.visible = false
 	else:
 		pose_img.visible = false
+		if pose_bg != null:
+			pose_bg.visible = false
 	if portrait != null:
-		# 差分图激活时隐藏底层立绘：既省一层重绘，也不会从边缘透出来
-		if portrait.visible == show_pose:
-			portrait.visible = not show_pose
-		# 差分图盖住立绘时，立绘不再接收点击（避免点到被缩放/旋转后的错位热区）
-		var mf: int = Control.MOUSE_FILTER_IGNORE if show_pose else Control.MOUSE_FILTER_STOP
+		# 差分图 / 前戏图激活时隐藏底层立绘：既省一层重绘，也不会从边缘透出来
+		if portrait.visible == img_on:
+			portrait.visible = not img_on
+		# 盖图时不接收点击（避免点到被缩放/旋转后的错位热区）
+		var mf: int = Control.MOUSE_FILTER_IGNORE if img_on else Control.MOUSE_FILTER_STOP
 		if portrait.mouse_filter != mf:
 			portrait.mouse_filter = mf
 
@@ -566,7 +652,7 @@ func _set_pump(lv: int) -> void:
 	beat_t = 0.0
 	var p: Dictionary = PUMP_LEVELS[pump_level]
 	rhythm_target = float(p["rhythm"])
-	detail_lbl.text = "◈ 抽送：" + ("停手" if pump_level == 0 else "「%s」—— %s" % [str(p["name"]), ["", "慢慢磨，抽出来再送回去", "不紧不慢地顶，每一下都到底", "越顶越快，撞得她话都散了", "掐着她的腰往死里撞，毫不留情"][pump_level]])
+	detail_lbl.text = "◈ 抽送：" + ("停手" if pump_level == 0 else "「%s」—— %s" % [str(p["name"]), ["", "慢慢磨，抽出来再送回去", "不紧不慢地顶，每一下都到底", "越顶越快，撞得她话都散了", "掐着她的腰往死里撞，毫不留情（狂档高潮会过载中断）"][pump_level]])
 	if pump_level > 0 and moan_player != null and not voice.playing:
 		_play_moan(0, float(p["moan_db"]) - 2.0)
 	_refresh_ui()
@@ -575,6 +661,8 @@ func _set_pump(lv: int) -> void:
 func _on_beat() -> void:
 	var lv: Dictionary = PUMP_LEVELS[pump_level]
 	beats_total += 1
+	if main != null and main.audio != null:
+		main.audio.thrust(pump_level)
 	if fx != null:
 		fx.ring = maxf(fx.ring, 0.55 + 0.12 * pump_level)
 	arousal = minf(100.0, arousal + float(lv["add"]))
@@ -626,10 +714,15 @@ func _play_moan(idx: int, vdb: float) -> void:
 
 
 func _climax() -> void:
+	if main != null and main.audio != null:
+		main.audio.climax()
+	var wild_overload: bool = pump_level >= 4
 	climax_count += 1
-	arousal = 32.0
-	cd = 0.9
+	arousal = AROUSAL_CLIMAX
+	cd = 2.2 if wild_overload else 0.8
 	beats_total = 0
+	if wild_overload:
+		_stop_pump()
 	_shake = 1.0
 	portrait.expr = "happy"
 	if fx != null:
@@ -638,6 +731,8 @@ func _climax() -> void:
 	_say("climax")
 	var cl: Array = ["她整个人弓起来，腿根抖得厉害，内壁一阵阵绞紧，把你绞得几乎动不了", "她仰起脖子叫出了声，腰一挺一挺地迎上来，湿得连大腿根都在发亮", "她撑不住了，整个人软下去，只剩下面还在一缩一缩地咬着你不放"]
 	detail_lbl.text = "◈ 高潮：" + str(cl[(climax_count - 1) % cl.size()])
+	if wild_overload:
+		detail_lbl.text += "　（狂档过载：她抖得受不住，抽送被逼停，得缓一缓）"
 	_spawn_burst()
 	_refresh_ui()
 
