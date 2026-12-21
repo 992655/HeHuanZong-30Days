@@ -1,4 +1,4 @@
-# 合欢宗老祖逼我三十天脱单 · v6.2
+# 合欢宗老祖逼我三十天脱单 · v6.3
 
 > 原创 18+ 修仙题材 · 桌宠 + 文字冒险（AVG）· Godot 4.8 · Windows 单机
 
@@ -93,7 +93,13 @@ README_使用说明.txt       完整使用 / 修改 / 验证说明（二十四�
 
 ## 状态与说明
 
-- 当前版本 **v6.2 任务单第 1 步核对版**（2026-12-21，按《给DS_合欢宗下一步任务单》执行第 1 步 P0 并停手）：
+- 当前版本 **v6.3 补修任务单第 1–4 批**（2026-12-21，按《给DS_v6.2补修任务单.md》；第 5 批后续开发未动）：
+  - **第一批**（`5acab95`）：`tests/run_tests.cmd` 修字面 `/r/n`（独立 CRLF 行、单反斜杠 GODOT_EXE）；`tools/live2d_c/step1-4` 去写死路径（`ROOT=__file__ 向上三级`+`HHZ_ROOT`，模型/权重走 `COMFYUI_ROOT`/`HHZ_SAM_CKPT`/`HHZ_UPSCALE_MODEL`，新增 `--help`/`--dry-run` 与中文缺失提示）；`editor_gui_helper.py` 移到 `tools/_probe/`（忽略）输出默认 `tools/_l2d_probe/`。
+  - **第二批**（`e3cf5c7`，另 `3942a64` 清误入库 pyc）：新增 `tests/smoke_main.gd` 独立冒烟（脚本全量解析 / main.tscn + v4.5 旧档兼容 / Live2D 路径 / AudioDirector 6 音频 / 旧档后开角色卡），**67 PASS**；变异自测（临时改坏 supports → 15 FAIL rc=1）。
+  - **第三批 + 第四批 1/2**（`f23cf35`）：W/H 收口 `UI.W/UI.H`（screens/main_ui/flow/dual_play/char_view + 另发现 cg_view）；`UNDRESS_NAMES` 移 `Data.UNDRESS_NAMES`；夜晚 10 + 夜话 6 + 探索 4 事件补显式 `bg`（9 张合法背景，测试走 `flow._present_event` 改名不改背景）；`dual_play` 体位四数组合并为 `POSES` 单数组（id/name/desc+变换），新增 `tools/pose_ids.py` 供 cutout_chars/gen_pose_art 解析（不再手抄），测试核对 3 角色×6 体位差分 ↔ POSES；CG `FLIP_*` 集中注释、char2d 热区改分数表达；存档 `from_dict` 过滤未登记角色 id（aff/undress/dual_done/visited_today/visit_count）、`stat_add/aff_add` 忽略未登记键、按 id 查表补 `.get` 默认值；`cutout_chars.py` 预览/合成缓存防御（do_post 全跳过跳过预览、pair_tile 双判 _fg/_bg、make_html 逐项判存在）；删除 `Data.CHARS/YOUJI.art` 死字段。`run_tests.gd` 产 **130 PASS / 0 FAIL**。
+  - **第四批 3**（`c60fca8`）：`art/cut/full/.gdignore`（仅工具预览用，运行时零引用；`art/cut/char`、`art/cut/pose` 仍被运行时引用未忽略）。
+  - 第 5 批（白芷/沧澜 12 层部件、眨眼铺开、ComfyUI 统一出图两个工具）留作后续开发，本轮未动；`art/live2d_src` 仍留库（瘦身暂缓）。
+- 上一版 **v6.2 任务单第 1 步核对版**（2026-12-21，按《给DS_合欢宗下一步任务单》执行第 1 步 P0 并停手）：
   - **两处本地补丁缺失、按任务单描述重建**：`启动游戏.cmd`（HEAD 版把换行写成了字面 `/r/n` 导致第二行起全断；重建为 GBK + CRLF、单反斜杠路径、支持 `GODOT_EXE` 环境变量覆盖；干跑验证输出 `WOULD_START D:/tools/godot/Godot_v4.8-stable_win64.exe --path ...`）；`README_使用说明.txt` 第 314 行 `CFG 5.0`→`CFG 5.2`（与 `tools/gen_pose_art.py` 默认 `cfg=5.2` 一致）。
   - **P0 已在上一轮 v6.1 落地，本轮只对齐两处精度**（`scripts/char2d.gd` `SHADER_CODE`）：脸部椭圆中心 `UV.y 0.22→0.218`（=96/440）；呼吸纵向轻抬也乘脸部权重 `rigid`（脸部变形整体 ×0.35）。其余 P0 项（删三条高频波纹、`time/move/amp/freq` uniforms、胸口高斯呼吸 0.007@1.5、慢速主体弯 0.005、发梢滞后 0.0035、脚底锚定缩放 ±0.3% + 旋转 0.004rad、点击衰减振荡、`_click_t/_move_amt`、`t += minf(delta, 0.05)`、`set_process(true)`、`art/char` 18 + `art/pose` 21 张 mipmaps）核对在位。
   - **复测（白芷 360×440，60fps 446 帧 / 30fps 224 帧：待机→连点3次→happy→关闭动效淡出）**：脚底 y 全程 439.0（**0.00px**）；待机头顶 1.00px = 0.23% 身高（限 1.5%）；五官屏幕位移待机 max 1.85px、相对头发非刚性 max 0.81px（1~2px 内）；单击发力峰 +0.08~0.10s，公式残留 0.6s=0.50%（头顶 2.2px）/1.0s=0.15%（0.66px）、无二次过零；happy 头顶 1.00px/脚底 0.00px；`animate=false` 逐帧最大台阶 1px、尾部 range 全 0；30fps 与 60fps 数值一致；`--check-only` 通过、`--import` 0 ERROR、`tests/run_tests.gd` **104 PASS / 0 FAIL**。关键帧 `预览/2.5D优化_P0验收_白芷关键帧.jpg`。

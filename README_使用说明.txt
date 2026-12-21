@@ -964,3 +964,63 @@ README_使用说明.txt               本文件
   白芷 amp=1.15 已计入上述实测；若要求 P0 纯公式（全员 amp=1）可把表里值改 1.0。任务单第 2 步（tests/ 入库）也已在
   v6.1 完成，本次只复跑。后续第 3 步起未动，等确认。
 · 回退：scripts.bak-before-v61_char2d.gd（v6.0 char2d）；启动游戏.cmd 可由 HEAD 恢复（不推荐，旧版换行是坏的）。
+二十八、v6.3 补修任务单第 1–4 批（2026-12-21，对应《给DS_v6.2补修任务单.md》）
+· 提交：5acab95 第一批、3942a64 误入库 pyc 清理、e3cf5c7 第二批 smoke、f23cf35 第三批+第四批 1/2、c60fca8 第四批 3。
+· 第一批（两个 bug）：
+  - tests/run_tests.cmd：删字面 /r/n，五行 CRLF ASCII：@echo off / setlocal / if not defined GODOT_EXE set GODOT_EXE=D:
+    tools godot Godot_v4.8-stable_win64_console.exe（单反斜杠）/ 调 Godot --headless --path %~dp0.. --script res://tests/run_tests.gd %*/
+    exit /b %ERRORLEVEL%。在其它工作目录用批处理实测 rc=0，末尾 === 结果：PASS 104 / FAIL 0 ===（该批时点）。
+  - tools/live2d_c/step1_upscale.py、step2_build_layers.py、step3_pack.py、step4_parts.py：ROOT 改
+    os.environ.get('HHZ_ROOT') or 按 __file__ 向上三级；COMFYUI_ROOT 默认 D:/ComfyUI；MODEL_PATH/FALLBACK/CKPT 由它派生，
+    支持 HHZ_UPSCALE_MODEL / HHZ_SAM_CKPT 覆盖；step3 OUT=ROOT/art/live2d_src，step4 SRC/DST 同源；每个脚本加 --help / --dry-run，
+    缺模型/权重/输入时中文报错指明缺哪个文件。在临时克隆目录（无 art、COMFYUI_ROOT 指向不存在目录）逐脚本验证：--dry-run rc=0 且
+    ROOT 指向克隆根；正常调用 rc=1 且打印 [错误] 找不到超分模型/SAM 权重/分层目录/缺少 48 个分层输入。
+  - editor_gui_helper.py 从 tools/live2d_c/ 移到 tools/_probe/（.gitignore 忽略，保留本地文件），OUT 默认
+    ROOT/tools/_l2d_probe/，可用 HHZ_PROBE_OUT 覆盖，shot 前 os.makedirs。.gitignore 增 tools/_probe/、tools/_l2d_probe/、__pycache__/。
+· 第二批：tests/smoke_main.gd（独立脚本，不改 run_tests 计数），命令 Godot --headless --path . --script res://tests/smoke_main.gd：
+  [1] scripts/ 20 个 .gd 全 load + l2d_preview/run_tests + shader 三文件存在、两 shader load 为 Shader；
+  [2] 写 v4.5 旧档（缺属性键/越界 99/ghost 未登记 id/非法 focus）到 user://save_auto.json → 实例化 main.tscn 等 8 帧：
+      day/ap/mystery/aff/undress/stats/日志兜底正确、ui/portrait_2d/portrait_bg/lbl_day/lbl_ap/lbl_mystery 与 6 个行动按钮齐全、
+      flow/screens/char_view/pet/audio 已装配、结尾清理测试存档；第三批追加：_open_char_view_for(ghost) 回退凌霜、_open_char_view_for(baizhi) 标题/副标题刷新；
+  [3] Live2D：supports 仅 linshuang；其余 5 id false；set_look(linshuang,idle,0..3) 全 true，12 层+垫底贴图非空；set_look(baizhi) false 且 active=false；
+      4 个非凌霜 Char2D _tex/_mat 非空且 _live_active=false；Char2D(linshuang) _live_active=true；
+  [4] AudioDirector 6 路径 ResourceLoader.exists 全真；setup 后 _streams 6 条全载入。
+  结果：=== 结果：PASS 67 / FAIL 0 ===（rc=0）。变异自测：临时把 live2d_model.gd supports() 改成只认 nobody → rc=1、15 项 FAIL，
+  恢复后复跑 67 PASS（坏状态未提交）。
+· 第三批：
+  - 3.1 W/H：screens.gd/main_ui.gd/flow.gd/dual_play.gd/char_view.gd 删除本地常量，改 UI.W/UI.H；另发现 cg_view.gd 也有一份，同样收口；
+    ui_kit.gd 保留 const W/H=1152/720；小游戏 640×420 与 dual_play STAGE_W/H 不动。
+  - 3.2 Data.UNDRESS_NAMES 新常量；dual_play.gd/char_view.gd 改 Data.UNDRESS_NAMES。
+  - 3.3 20 条事件补 bg：夜晚主线 10（第一夜/第十四夜/第十八夜/第二十八夜 bg_room；第三夜 bg_banquet；第六夜 bg_shop；第十夜 bg_practice；
+    第二十二夜 bg_cave；第二十五夜 bg_lantern；第三十夜 bg_courtyard）；夜话 6（剑穗 practice；卖药郎 shop；跟丢的师妹 bamboo；江心月 boat；
+    妖丹示警 room；偷酒贼 room）；探索 4（妖气裂隙 cave；雾中棋局 bamboo；灵泉 bamboo；落难少女 cave）。_bg_for_title 保留作兜底。
+    run_tests [12]：9 张背景资源存在、20 条都有合法 bg；用最小假宿主调 flow._present_event（其兜底恒返 bg_room），
+    断言剑穗=bg_practice、把标题改成「夜宴 灯会 江心月 到期」后仍取事件自带 bg、无 bg 才会走标题兜底。
+  - 3.4 dual_play.gd：POSES 合并为 6 个字典（id/name/desc/zoom/cx/cy/rot/flip/amp/bpm），删 POSE_NAMES/POSE_IDS/POSE_DESC，
+    7 处引用（取图 key、pose_bg 路径、_pose_step 三行、sub_lbl、pose_lbl）改 POSES[pose_idx][id/name/desc]；UI 文案与 pose_idx 数值不变。
+    新增 tools/pose_ids.py：load_pose_ids() 用正则解析 scripts/dual_play.gd 的 const POSES 区块，失败分别抛 RuntimeError 指明
+    缺文件/无区块/无 id/重复 id；cutout_chars.py 与 gen_pose_art.py 改 POSE_IDS/POSES = load_pose_ids()（不再手抄）。
+    run_tests [13]：解析 6 个 id；linshuang/baizhi/canglan 各 6 个体位差分一一对应 + prelude 另计；art/pose 无多余散图；
+    dual_play 无旧三数组；两 Python 文件含 load_pose_ids 且无旧字面量；pose_ids.py 存在。
+  - 3.5 CG cg_view.gd FLIP_* 加集中注释（布局 5×2=10 帧/条、11 条=106 帧，FLIP_TOTAL 等保留，测试断言仍核对文件）；
+    char2d.gd 三热区改 Rect2(DW*f, DH*f, ...) 分数表达（数值与原 112,166,136,100 / 66,252,228,96 / 96,348,168,88 一致）；
+    查表收口：game_state.from_dict 仅收登记角色（visited_today/visit_count 只留 CHAR_ORDER+youji；dual_done 按 CHAR_ORDER 重建；
+    aff/undress 本就按登记重建）；new_game 给 dual_done 预置 4 个 false；stat_add/aff_add 对未登记键直接 return；
+    best_heroine/best_aff/aff_add/use_visit/finish_game/flow 的 aff/stat/CHARS/DUAL/VISITS、char_view、main_ui、pet_mode、screens 全部改 .get 默认值，
+    flow 新增 _char_name(id) 对未登记 id 回退显示 id；main_ui refresh 对非法 focus 回退 linshuang。
+    run_tests [2] 追加：ghost id 混入 aff/undress/dual_done/visited_today/visit_count → 读档后不进表、tier_of/can_visit/dual_done.get 不崩、
+    Char2D 打开角色卡回退凌霜、apply_eff 不写 ghost、_fmt_eff 显示 ghost+中文名。
+· 第四批：
+  - cutout_chars.py：do_post 计数 produced，全跳过时打印 [post][skip] 并 return（不生成预览）；pair_tile 入口查 _bg 与 _fg，缺则 [tile][skip] 返回 None；
+    make_sheet 收集非 None tile；make_html 逐项判原图/_bg/_fg，缺则 [html][skip] 并跳过，无数据不写 html 并打印 [html][skip]，有跳过时打印跳过数。
+  - 删除 data.gd 的 CHARS[4].art 与 YOUJI.art（全仓 grep 零读取；事件 art 字段保留）。
+  - art/cut/full/.gdignore 新建（工具预览目录，运行时不用；art/cut/char、art/cut/pose 未忽略）。
+· 最终验证（行尾还原为原 LF/CRLF 后）：
+  - Godot --headless --import：ERROR 0；主场景无头 40 帧无 SCRIPT/Parse 错误；
+  - tests/run_tests.gd → === 结果：PASS 130 / FAIL 0 ===（rc=0）；
+  - tests/smoke_main.gd → === 结果：PASS 67 / FAIL 0 ===（rc=0）；
+  - 直下标残留：stats/aff/CHARS/VISITS/DUAL/ENDINGS 直接下标 48 → 15 处（其余为 CHAR_ORDER/STATS 循环不变量），
+    外部输入三类（存档回填键、按角色 id 查表、按事件 id 查表）已走 .get/过滤。
+· 未做（第五批，后续开发）：白芷/沧澜 12 层部件+blink 铺开、小满简易眨眼、ComfyUI audit_png_params.py / normalize_char_canvas.py；
+  暂缓项（图标/export_presets/LICENSE、_process 轮询重构、main.gd 二次拆分、Live2D 插件/VRM）未动；art/live2d_src 未瘦身。
+· 回退：按批次 git revert 5acab95 / e3cf5c7 / f23cf35 / c60fca8（3942a64 仅清 pyc）。
