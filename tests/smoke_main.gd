@@ -1,0 +1,251 @@
+extends SceneTree
+## 第二批：新模块无头冒烟（独立脚本，不改变 run_tests.gd 的 104 项计数）
+## 运行：Godot_v4.8-stable_win64_console.exe --headless --path <工程目录> --script res://tests/smoke_main.gd
+## 覆盖：1 脚本全量解析+shader 文件存在；2 main.tscn 冒烟+v4.5 旧档兼容；
+##       3 Live2D 路径（仅凌霜 supports / set_look / 12 层贴图 / 非凌霜回退网格）；4 AudioDirector 6 条音频。
+
+const Data = preload("res://scripts/data.gd")
+const Char2D = preload("res://scripts/char2d.gd")
+const SaveService = preload("res://scripts/save_service.gd")
+const Live2DModel = preload("res://scripts/live2d_model.gd")
+const AudioDirector = preload("res://scripts/audio_director.gd")
+
+const SHADER_FILES := [
+	"res://scripts/shaders/l2d_common.gdshaderinc",
+	"res://scripts/shaders/l2d_base.gdshader",
+	"res://scripts/shaders/l2d_fx.gdshader",
+]
+const LAYER_NAMES := [
+	"01_body", "02_sword", "03_hair_back", "04_face", "05_brow_L", "06_brow_R",
+	"07_eye_L", "08_eye_R", "09_mouth", "10_hair_front", "11_hand_L", "12_hand_R",
+]
+const AUDIO_PATHS := [
+	AudioDirector.BGM_MAIN, AudioDirector.BGM_DUAL, AudioDirector.AMB_BREATH,
+	AudioDirector.SFX_SOFT, AudioDirector.SFX_HARD, AudioDirector.SFX_CLIMAX,
+]
+
+var passed := 0
+var failed := 0
+var fails: Array = []
+
+
+func ok(cond: bool, name: String, detail: String = "") -> void:
+	if cond:
+		passed += 1
+		print("  PASS  ", name)
+	else:
+		failed += 1
+		fails.append(name + (" :: " + detail if detail != "" else ""))
+		print("  FAIL  ", name, ((" :: " + detail) if detail != "" else ""))
+
+
+func _initialize() -> void:
+	print("=== 合欢宗新模块冒烟 ===")
+	_test_parse_all()
+	_clean_auto_save()
+	await _test_main_scene()
+	_test_live2d()
+	_test_audio_director()
+	_clean_auto_save()
+	print("=== 结果：PASS %d / FAIL %d ===" % [passed, failed])
+	for f in fails:
+		print("  - ", f)
+	quit(1 if failed > 0 else 0)
+
+
+# ------------------------------------------------------------ 1. 脚本全量解析
+func _collect_gd(dir_path: String, out: Array) -> void:
+	var d := DirAccess.open(dir_path)
+	if d == null:
+		return
+	d.list_dir_begin()
+	var n := d.get_next()
+	while n != "":
+		if not n.begins_with("."):
+			var p := dir_path + "/" + n
+			if d.current_is_dir():
+				_collect_gd(p, out)
+			elif n.ends_with(".gd"):
+				out.append(p)
+		n = d.get_next()
+	d.list_dir_end()
+
+
+func _test_parse_all() -> void:
+	print("[1] 脚本全量解析 + shader 文件存在")
+	var gds: Array = []
+	_collect_gd("res://scripts", gds)
+	ok(gds.size() >= 18, "scripts/ 下 .gd 数量 >= 18", str(gds.size()))
+	var bad: Array = []
+	for p in gds:
+		if load(p) == null:
+			bad.append(p)
+	ok(bad.is_empty(), "scripts/ 全部 .gd 可 load()（%d 个）" % gds.size(), str(bad))
+	for f in ["res://l2d_preview.gd", "res://tests/run_tests.gd"]:
+		ok(load(f) != null, "load() " + f)
+	for sf in SHADER_FILES:
+		ok(FileAccess.file_exists(sf), "shader 文件存在 " + sf)
+	for sf in ["res://scripts/shaders/l2d_base.gdshader", "res://scripts/shaders/l2d_fx.gdshader"]:
+		ok(load(sf) is Shader, "load() shader " + sf)
+
+
+# ------------------------------------------------------------ 2. 主场景冒烟 + 旧档兼容
+func _clean_auto_save() -> void:
+	for suffix in ["", ".bak", ".tmp"]:
+		var p: String = "user://save_auto.json" + str(suffix)
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+
+
+func _old_v45_save() -> Dictionary:
+	# 按 HEAD 04d9df4（v4.5）的 to_dict 键写一份旧档：缺属性键/越界值/未登记角色 id 混入
+	return {
+		"style": "v4.5",
+		"state": {
+			"v": 1,
+			"day": 5,
+			"ap": 2,
+			"stats": {"gen": 40, "wu": 35, "unknown_stat": 77},
+			"aff": {"linshuang": 55, "baizhi": 130, "ghost": 77},
+			"mystery": 99,
+			"visited_today": {"linshuang": true, "ghost": true},
+			"visit_count": {"linshuang": 2, "ghost": 5},
+			"dual_done": {"linshuang": true, "ghost": true},
+			"undress": {"linshuang": 99, "xiaoman": -3, "ghost": 2},
+			"seen_explore": {"3": true},
+			"seen_nights": {"7": true},
+			"pet_pat_day": 2,
+			"pet_pat_today": 1,
+			"ending": "",
+			"finished": false,
+			"log_lines": ["旧档日志"],
+		},
+		"host.focus": "ghost",
+		"saved_at": "2026-01-01 00:00:00",
+		"summary": "旧档 v4.5",
+	}
+
+
+func _test_main_scene() -> void:
+	print("[2] main.tscn 冒烟 + v4.5 旧档兼容")
+	# 旧档先走一遍真实 JSON 文本（与磁盘存档一致）
+	var payload: Dictionary = _old_v45_save()
+	var txt: String = JSON.stringify(payload)
+	var j := JSON.new()
+	ok(j.parse(txt) == OK and j.data is Dictionary, "旧档 JSON 构造可解析")
+	ok(SaveService.write_json("user://save_auto.json", j.data), "旧档写入 user://save_auto.json")
+	var scene_res: PackedScene = load("res://main.tscn") as PackedScene
+	ok(scene_res != null, "main.tscn 可加载")
+	if scene_res == null:
+		return
+	var m: Node = scene_res.instantiate()
+	root.add_child(m)
+	for i in range(8):
+		await process_frame
+	ok(m.st.day == 5 and m.st.ap == 2, "旧档 day/ap 读入", "%s/%s" % [m.st.day, m.st.ap])
+	ok(m.focus == "linshuang", "未登记 focus=ghost 回退 linshuang", str(m.focus))
+	ok(m.st.mystery == 6, "mystery 99 被夹到 6", str(m.st.mystery))
+	ok(int(m.st.aff.get("baizhi", -1)) == 100, "aff 130 夹到 100", str(m.st.aff.get("baizhi")))
+	ok(not m.st.aff.has("ghost") and not m.st.undress.has("ghost"), "未登记角色 id 不进 aff/undress")
+	ok(int(m.st.undress.get("linshuang", -1)) == 3 and int(m.st.undress.get("xiaoman", -1)) == 0,
+		"undress 99→3、-3→0", "%s/%s" % [m.st.undress.get("linshuang"), m.st.undress.get("xiaoman")])
+	ok(int(m.st.stats.get("gen", -1)) == 40 and int(m.st.stats.get("wu", -1)) == 35
+		and m.st.stats.size() == Data.STATS.size(), "stats 旧键保留且补齐 5 项", str(m.st.stats))
+	ok(int(m.st.stats.get("shen", -1)) == 30, "缺失属性补默认 START_STAT=30", str(m.st.stats.get("shen")))
+	ok(m.st.seen_nights.has("7") and m.st.seen_explore.has("3"), "seen_* 字符串键保持")
+	ok(m.st.log_lines.size() >= 1 and str(m.st.log_lines[0]) == "旧档日志", "旧档日志读入")
+	# 主界面关键节点
+	ok(m.ui != null and m.portrait_2d != null and m.portrait_bg != null, "ui / 角色卡 / 角色背景层已建")
+	ok(m.lbl_day != null and m.lbl_day.text.find("5") >= 0, "顶栏日期显示第 5 天", str(m.lbl_day.text if m.lbl_day != null else ""))
+	ok(m.lbl_ap != null and m.lbl_ap.text != "" and m.lbl_mystery != null and m.lbl_mystery.text != "", "行动点/线索标签非空")
+	var need_btns := ["dodge", "alchemy", "memory", "visit", "explore", "night"]
+	var miss_btns: Array = []
+	for k in need_btns:
+		if not (m.btn_actions.has(k) and m.btn_actions[k] is Button and (m.btn_actions[k] as Button).text != ""):
+			miss_btns.append(k)
+	ok(miss_btns.is_empty(), "6 个行动/系统按钮齐全且文案非空", str(m.btn_actions.keys()))
+	ok(m.stat_bars.size() == Data.STATS.size() and m.stat_bars.has("wu"), "属性条节点齐全")
+	ok(m.portrait_2d._tex != null and m.portrait_2d.char_id == "linshuang", "角色卡纹理已载入且为凌霜",
+		"%s / %s" % [str(m.portrait_2d._tex), str(m.portrait_2d.char_id)])
+	ok(m.audio != null and m.audio._streams.size() == 6, "主场景音频已装配")
+	ok(m.flow != null and m.screens != null and m.char_view != null and m.pet != null, "flow/screens/char_view/pet 子模块已装配")
+	m.queue_free()
+	await process_frame
+	await process_frame
+
+
+# ------------------------------------------------------------ 3. Live2D 路径
+func _test_live2d() -> void:
+	print("[3] Live2D 路径（凌霜部件 12 层 / 非凌霜回退）")
+	ok(Live2DModel.supports("linshuang") == true, "supports(linshuang) == true")
+	for cid in ["baizhi", "xiaoman", "canglan", "youji", "ghost"]:
+		ok(Live2DModel.supports(cid) == false, "supports(%s) == false" % cid)
+	var host := Control.new()
+	root.add_child(host)
+	var m = Live2DModel.new()
+	host.add_child(m)
+	m.setup(host)
+	var ok_look: bool = m.set_look("linshuang", "idle", 0)
+	ok(ok_look == true and m.active == true, "set_look(linshuang, idle, 0) == true")
+	var missing_layers: Array = []
+	for ln in LAYER_NAMES:
+		if not (m.rects.has(ln) and m.rects[ln] != null and (m.rects[ln] as TextureRect).texture != null
+				and (m.rects[ln] as TextureRect).texture != m._dummy_tex):
+			missing_layers.append(ln)
+	ok(missing_layers.is_empty(), "12 层部件贴图全部载入", str(missing_layers))
+	ok(m.under_rect != null and m.under_rect.texture != null and m.under_rect.texture != m._dummy_tex,
+		"垫底整图已载入")
+	for u in range(4):
+		ok(m.set_look("linshuang", "idle", u) == true, "linshuang 换装 und=%d 返回 true" % u)
+	ok(m.set_look("baizhi", "idle", 0) == false and m.active == false, "set_look(baizhi) 返回 false 且停用")
+	host.queue_free()
+
+	# 非凌霜：Char2D 走网格 shader 路径，不进 Live2D
+	var host2 := Control.new()
+	root.add_child(host2)
+	var cards: Array = []
+	for cid in ["baizhi", "xiaoman", "canglan", "youji"]:
+		var card = Char2D.new()
+		card.size = Vector2(360, 440)
+		host2.add_child(card)
+		card.set_look(cid, "idle", 0)
+		cards.append([cid, card])
+	ok(not cards.is_empty(), "Char2D 网格路径创建")
+	for it in cards:
+		var cid: String = str(it[0])
+		var card = it[1]
+		ok(card._tex != null and card._mat != null and card._live_active == false,
+			"%s 立绘纹理载入且未启用 Live2D" % cid, str(card._tex))
+		ok(ResourceLoader.exists("res://art/char/%s_0.png" % cid), "%s 立绘文件存在" % cid)
+		ok(ResourceLoader.exists(Char2D.cut_bg_path(cid, 0)), "%s 分层背景存在" % cid)
+		ok(ResourceLoader.exists("res://art/cut/char/%s_0_fg.png" % cid), "%s 分层人物存在" % cid)
+	# 凌霜通过 Char2D 进入 Live2D
+	var lcard = Char2D.new()
+	lcard.size = Vector2(360, 440)
+	host2.add_child(lcard)
+	lcard.set_look("linshuang", "happy", 0)
+	ok(lcard._live_active == true and lcard._live != null, "Char2D(linshuang) 走 Live2D 且启用")
+	host2.queue_free()
+
+
+# ------------------------------------------------------------ 4. AudioDirector
+func _test_audio_director() -> void:
+	print("[4] AudioDirector 6 条音频")
+	ok(AUDIO_PATHS.size() == 6, "常量路径数 == 6")
+	var miss: Array = []
+	for p in AUDIO_PATHS:
+		if not ResourceLoader.exists(p):
+			miss.append(p)
+	ok(miss.is_empty(), "6 个音频路径 ResourceLoader.exists 全真", str(miss))
+	var a = AudioDirector.new()
+	root.add_child(a)
+	a.setup(null)
+	var loaded := 0
+	var empty: Array = []
+	for p in AUDIO_PATHS:
+		if a._streams.get(p) != null:
+			loaded += 1
+		else:
+			empty.append(p)
+	ok(loaded == 6 and a._streams.size() == 6, "setup 后 6 条流已载入", str(empty))
+	a.queue_free()

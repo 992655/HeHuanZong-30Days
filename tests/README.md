@@ -23,3 +23,20 @@ Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/run
 | 9 | CG 5×2 图集帧索引 + 11 条 strip × 4 角色 4480×1024 | 缺点 5-6 |
 | 10 | Char2D 2.5D 动效契约（无 TIME、无高频波、角色系数、mipmaps） | 2.5D 方案 P0 |
 | 11 | 立绘 18 + 分层差分 36 + 语音 57 + 凌霜部件 12×4；事件 bg 覆盖率统计 | 缺点 5-7 / 缺点 6 |
+
+## 第二批：新模块冒烟 `tests/smoke_main.gd`（独立 65 项）
+
+```bat
+Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/smoke_main.gd
+```
+退出码 0 = 全过；1 = 有失败。覆盖：
+
+| # | 测试 | 说明 |
+|---|---|---|
+| 1 | 脚本全量解析 | `scripts/` 下全部 `.gd` 逐个 `load()`（20 个）+ `l2d_preview.gd` / `run_tests.gd` + shader 文件存在与 `load()` |
+| 2 | 主场景冒烟 + 旧档兼容 | 先写一份 v4.5 格式旧档（含缺失属性键 / 越界 99 / 未登记 `ghost` id / 非法 focus）到 `user://save_auto.json`，再实例化 `res://main.tscn` 等 8 帧：断言读档兜底正确、`ui/portrait_2d/portrait_bg/lbl_day/lbl_ap/lbl_mystery` 与 6 个行动按钮齐全、`flow/screens/char_view/pet/audio` 已装配；结尾自动清掉测试存档 |
+| 3 | Live2D 路径 | `supports(linshuang)==true`、其余 false；`set_look(linshuang, idle, 0..3)` 返回 true 且 12 层部件 + 垫底整图贴图非空；`set_look(baizhi)` 返回 false 且停用；4 个非凌霜角色走 `Char2D` 网格路径纹理/分层图可加载；`Char2D(linshuang)` 启用 Live2D |
+| 4 | AudioDirector | 6 个音频常量路径 `ResourceLoader.exists` 全真；`setup` 后 `_streams` 6 条全载入 |
+
+变异自测（2026-12-21）：临时把 `live2d_model.gd` 的 `supports()` 改成只认 `nobody` → smoke 退出码 1、报
+`supports(linshuang)==true` 等 15 项 FAIL；改回后 65 PASS / 0 FAIL（未提交坏状态）。
