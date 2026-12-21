@@ -1,21 +1,32 @@
 # -*- coding: utf-8 -*-
-"""临时 GUI 驱动助手：截图 / 鼠标 / 键盘（ctypes user32/SendInput）。用完删。"""
+"""GUI 驱动助手（临时工具，不随仓库分发）：截图 / 鼠标 / 键盘（ctypes user32/SendInput）。
+
+用法：python tools/_probe/editor_gui_helper.py shot|click|drag|key ...
+截图默认落到 tools/_l2d_probe/（工程内，已被 .gitignore 忽略）。
+环境变量：HHZ_ROOT（工程根，默认按本脚本位置向上三级）、HHZ_PROBE_OUT（覆盖截图输出目录）。
+"""
 import ctypes
+import os
 import sys
 import time
 
 from PIL import ImageGrab
 
+ROOT = os.environ.get("HHZ_ROOT") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.environ.get("HHZ_PROBE_OUT") or os.path.join(ROOT, "tools", "_l2d_probe")
+os.makedirs(OUT, exist_ok=True)
+OUT = OUT.rstrip("/\\") + "/"
+
 u32 = ctypes.windll.user32
 SW = u32.GetSystemMetrics(0)
 SH = u32.GetSystemMetrics(1)
-OUT = "C:/Users/Administrator/WorkBuddy/2026-11-28-17-49-50/"
 
 
 def shot(name="shot.jpg", q=85):
+    os.makedirs(OUT, exist_ok=True)
     im = ImageGrab.grab(all_screens=True)
     im.convert("RGB").save(OUT + name, quality=q)
-    print("SHOT", im.size, name)
+    print("SHOT", im.size, OUT + name)
 
 
 def move(x, y):

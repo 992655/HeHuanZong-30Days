@@ -16,4 +16,7 @@ scripts.bak-before-polish/
 Thumbs.db
 desktop.ini
 scripts.bak-before-*
-tools/__pycache__/
+
+# 临时 GUI 探针 / 截图输出
+tools/_probe/
+tools/_l2d_probe/

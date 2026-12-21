@@ -5,7 +5,8 @@
 - 透明区 RGB 先做最近邻填充，避免黑底渗边
 - alpha 与 RGB 都过模型，再 Lanczos 缩到 TARGET
 - 分块推理（tile=384, overlap=24），适配 10GB 显存
-用法：D:/ComfyUI/venv/Scripts/python.exe tools/live2d_c/step1_upscale.py [0 1 2 3]
+用法：python tools/live2d_c/step1_upscale.py [0 1 2 3] | --dry-run | --help
+环境变量：HHZ_ROOT（工程根，默认按本脚本位置向上三级）、COMFYUI_ROOT（默认 D:/ComfyUI）、HHZ_UPSCALE_MODEL（可选，覆盖模型路径）
 """
 import os
 import sys
@@ -18,11 +19,13 @@ from PIL import Image
 from scipy import ndimage
 from spandrel import ModelLoader
 
-ROOT = "E:/Games/HeHuanZong"
-SRC = ROOT + "/art/cut/char"
-OUT = ROOT + "/art/live2d_src/base"
-MODEL_PATH = "D:/ComfyUI/models/upscale_models/4x-AnimeSharp.pth"
-FALLBACK = "D:/ComfyUI/models/upscale_models/RealESRGAN_x4plus.pth"
+ROOT = os.environ.get("HHZ_ROOT") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+COMFYUI_ROOT = os.environ.get("COMFYUI_ROOT", "D:/ComfyUI")
+SRC = os.path.join(ROOT, "art", "cut", "char")
+OUT = os.path.join(ROOT, "art", "live2d_src", "base")
+MODEL_PATH = os.environ.get("HHZ_UPSCALE_MODEL") or os.path.join(
+    COMFYUI_ROOT, "models", "upscale_models", "4x-AnimeSharp.pth")
+FALLBACK = os.path.join(COMFYUI_ROOT, "models", "upscale_models", "RealESRGAN_x4plus.pth")
 TARGET = (2048, 2806)
 
 
@@ -102,12 +105,36 @@ def process(d, u):
 
 
 def main():
-    us = [int(x) for x in sys.argv[1:]] or [0, 1, 2, 3]
+    argv = sys.argv[1:]
+    if "-h" in argv or "--help" in argv:
+        print(__doc__)
+        return
+    if "--dry-run" in argv:
+        _print_paths()
+        return
+    us = [int(x) for x in argv] or [0, 1, 2, 3]
     path = MODEL_PATH if os.path.exists(MODEL_PATH) else FALLBACK
+    if not os.path.exists(path):
+        sys.exit("[错误] 找不到超分模型: %s（备选 %s）。请设置环境变量 COMFYUI_ROOT 指向 ComfyUI 根目录，"
+                 "或 HHZ_UPSCALE_MODEL 直接指向 .pth 文件。" % (MODEL_PATH, FALLBACK))
+    missing = [os.path.join(SRC, "linshuang_%d_fg.png" % u) for u in us
+               if not os.path.exists(os.path.join(SRC, "linshuang_%d_fg.png" % u))]
+    if missing:
+        sys.exit("[错误] 找不到立绘输入: %s（需要跑过 tools/cutout_chars.py post）" % ", ".join(missing))
     print("model:", path, "cuda:", torch.cuda.is_available(), flush=True)
     d = load_desc(path)
     for u in us:
         process(d, u)
+
+
+def _print_paths():
+    path = MODEL_PATH if os.path.exists(MODEL_PATH) else FALLBACK
+    print("ROOT       =", ROOT)
+    print("SRC        =", SRC, "(存在)" if os.path.isdir(SRC) else "(缺失)")
+    print("OUT        =", OUT)
+    print("MODEL_PATH =", MODEL_PATH, "(存在)" if os.path.exists(MODEL_PATH) else "(缺失)")
+    print("FALLBACK   =", FALLBACK, "(存在)" if os.path.exists(FALLBACK) else "(缺失)")
+    print("使用模型   =", path if os.path.exists(path) else "(无可用模型)")
 
 
 if __name__ == "__main__":

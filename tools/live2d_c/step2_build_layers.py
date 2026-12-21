@@ -12,7 +12,8 @@
   · 唇色（R-G 阈值）取嘴；眉用 face 内暗线 + 连通块（刘海遮挡部分不追）
   · 脸层：SAM face 减掉五官后，用 cv2.inpaint 补出眼窝/嘴底（草稿级，正式美术要手绘）
   · body：fg 全集减去以上所有层（衣物 / 饰物 / 未被 SAM 覆盖的碎发）
-用法：D:/ComfyUI/venv/Scripts/python.exe tools/live2d_c/step2_build_layers.py [0 1 2 3]
+用法：python tools/live2d_c/step2_build_layers.py [0 1 2 3] | --dry-run | --help
+环境变量：HHZ_ROOT（工程根，默认按本脚本位置向上三级）、COMFYUI_ROOT（默认 D:/ComfyUI）、HHZ_SAM_CKPT（可选，覆盖权重路径）
 """
 import os
 import sys
@@ -25,11 +26,13 @@ from psd_tools import PSDImage
 from psd_tools.api.layers import PixelLayer
 from segment_anything import SamPredictor, sam_model_registry
 
-ROOT = "E:/Games/HeHuanZong"
-SRC = ROOT + "/art/cut/char"
-BASE = ROOT + "/art/live2d_src/base"
-OUT = ROOT + "/art/live2d_src"
-CKPT = "D:/ComfyUI/models/sams/sam_vit_b_01ec64.pth"
+ROOT = os.environ.get("HHZ_ROOT") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+COMFYUI_ROOT = os.environ.get("COMFYUI_ROOT", "D:/ComfyUI")
+SRC = os.path.join(ROOT, "art", "cut", "char")
+BASE = os.path.join(ROOT, "art", "live2d_src", "base")
+OUT = os.path.join(ROOT, "art", "live2d_src")
+CKPT = os.environ.get("HHZ_SAM_CKPT") or os.path.join(
+    COMFYUI_ROOT, "models", "sams", "sam_vit_b_01ec64.pth")
 BG = (24, 24, 40)
 W0, H0 = 864, 1184
 W1, H1 = 2048, 2806
@@ -185,7 +188,22 @@ def inpaint_face(rgb864, masks):
 
 
 def main():
-    us = [int(x) for x in sys.argv[1:]] or [0, 1, 2, 3]
+    argv = sys.argv[1:]
+    if "-h" in argv or "--help" in argv:
+        print(__doc__)
+        return
+    if "--dry-run" in argv:
+        _print_paths()
+        return
+    us = [int(x) for x in argv] or [0, 1, 2, 3]
+    if not os.path.exists(CKPT):
+        sys.exit("[错误] 找不到 SAM 权重: %s。请设置环境变量 HHZ_SAM_CKPT 指向 .pth，"
+                 "或 COMFYUI_ROOT 指向 ComfyUI 根目录（当前 %s）。" % (CKPT, COMFYUI_ROOT))
+    need = ([os.path.join(SRC, "linshuang_%d_fg.png" % u) for u in us]
+            + [os.path.join(BASE, "linshuang_%d_2048.png" % u) for u in us])
+    missing = [p for p in need if not os.path.exists(p)]
+    if missing:
+        sys.exit("[错误] 缺少输入文件（2048 底图需先跑 step1_upscale.py）:\n  " + "\n  ".join(missing))
     sam = sam_model_registry["vit_b"](checkpoint=CKPT)
     sam.to("cuda" if torch.cuda.is_available() else "cpu")
     pred = SamPredictor(sam)
@@ -253,6 +271,15 @@ def main():
             sheet.paste(t, ((i % 4) * tw, (i // 4) * th))
         sheet.save(f"{outd}/_layers_sheet.jpg", quality=86)
         print(f"[{u}] PSD + layers + preview saved -> {outd}", flush=True)
+
+
+def _print_paths():
+    print("ROOT         =", ROOT)
+    print("SRC          =", SRC, "(存在)" if os.path.isdir(SRC) else "(缺失)")
+    print("BASE         =", BASE, "(存在)" if os.path.isdir(BASE) else "(缺失)")
+    print("OUT          =", OUT)
+    print("COMFYUI_ROOT =", COMFYUI_ROOT, "(存在)" if os.path.isdir(COMFYUI_ROOT) else "(缺失)")
+    print("CKPT         =", CKPT, "(存在)" if os.path.exists(CKPT) else "(缺失)")
 
 
 if __name__ == "__main__":
