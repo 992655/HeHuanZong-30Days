@@ -14,6 +14,9 @@ const SHADER_FILES := [
 	"res://scripts/shaders/l2d_common.gdshaderinc",
 	"res://scripts/shaders/l2d_base.gdshader",
 	"res://scripts/shaders/l2d_fx.gdshader",
+	"res://scripts/shaders/post_fx.gdshader",
+	"res://scripts/shaders/l2d_grade.gdshader",
+	"res://scripts/shaders/stage_heat.gdshader",
 ]
 const AUDIO_PATHS := [
 	AudioDirector.BGM_MAIN, AudioDirector.BGM_DUAL, AudioDirector.AMB_BREATH,
@@ -46,6 +49,7 @@ func _initialize() -> void:
 	await _test_main_scene()
 	_test_live2d()
 	_test_audio_director()
+	await _test_gallery_mode()
 	_restore_auto_save()
 	_test_auto_save_restored()
 	print("=== 结果：PASS %d / FAIL %d ===" % [passed, failed])
@@ -91,8 +95,9 @@ func _test_parse_all() -> void:
 		ok(load(f) != null, "load() " + f)
 	for sf in SHADER_FILES:
 		ok(FileAccess.file_exists(sf), "shader 文件存在 " + sf)
-	for sf in ["res://scripts/shaders/l2d_base.gdshader", "res://scripts/shaders/l2d_fx.gdshader"]:
-		ok(load(sf) is Shader, "load() shader " + sf)
+	for sf in SHADER_FILES:
+		if sf.ends_with(".gdshader"):
+			ok(load(sf) is Shader, "load() shader " + sf)
 
 
 # ------------------------------------------------------------ 2. 主场景冒烟 + 旧档兼容
@@ -329,3 +334,54 @@ func _test_audio_director() -> void:
 			empty.append(p)
 	ok(loaded == 6 and a._streams.size() == 6, "setup 后 6 条流已载入", str(empty))
 	a.queue_free()
+# ------------------------------------------------------------ 5. 鉴赏模式（角色页）
+func _test_gallery_mode() -> void:
+	print("[5] 鉴赏模式（角色页：只读 / 5 角色 / 衣装上限 / 7 表情 / 幽姬禁用双修）")
+	var scn: PackedScene = load("res://main.tscn") as PackedScene
+	ok(scn != null, "main.tscn 可加载（鉴赏段）")
+	if scn == null:
+		return
+	var m: Node = scn.instantiate()
+	root.add_child(m)
+	for i in range(8):
+		await process_frame
+	ok(m.gallery_mode != null, "main 装配 gallery_mode")
+	var gm = m.gallery_mode
+	if gm == null:
+		m.queue_free()
+		return
+	ok(gm.CHAR_IDS.size() == 5 and gm.EXPR_IDS.size() == 7, "5 角色 × 7 表情 配置")
+	var st_ref = m.st
+	var before_und: Dictionary = (st_ref.undress as Dictionary).duplicate(true)
+	m._open_gallery_mode("baizhi")
+	await process_frame
+	ok(gm.visible and gm.cid == "baizhi", "open_for(baizhi) 打开并选中", str(gm.cid))
+	ok(int(gm.und) == 0 and str(gm.expr) == "idle", "初始 正装 / 平静", "%s/%s" % [str(gm.und), str(gm.expr)])
+	gm._set_und(3)
+	gm._set_expr("moan")
+	await process_frame
+	ok(int(gm.und) == 3 and str(gm.expr) == "moan", "切到 3 档 + 喘息", "%s/%s" % [str(gm.und), str(gm.expr)])
+	ok(gm.art != null and int(gm.art.undress) == 3 and str(gm.art.expr) == "moan", "预览 Char2D 同步", "%s/%s" % [str(gm.art.undress), str(gm.art.expr)])
+	ok((st_ref.undress as Dictionary) == before_und, "鉴赏不改存档 undress")
+	gm._set_char("xiaoman")
+	await process_frame
+	ok(int(gm.und) <= 1 and Char2D.max_und("xiaoman") == 1, "小满衣装夹到上限 1", str(gm.und))
+	gm._set_und(3)
+	ok(int(gm.und) == 1, "小满 set_und(3) 仍夹到 1", str(gm.und))
+	ok(gm.und_btns.size() == 4 and gm.und_btns[2].disabled and gm.und_btns[3].disabled, "小满第 2/3 档按钮禁用")
+	for id in gm.CHAR_IDS:
+		gm._set_char(id)
+		await process_frame
+		ok(gm.art != null and str(gm.art.char_id) == id, "角色切换 " + str(id), str(gm.art.char_id if gm.art != null else "null"))
+	gm._set_char("youji")
+	await process_frame
+	ok(gm.btn_dual.disabled == true, "幽姬 双修互动禁用")
+	gm._set_char("linshuang")
+	await process_frame
+	ok(gm.btn_dual.disabled == false and gm.btn_dual.text.find("双修") >= 0, "凌霜 双修互动可用（无需 dual_done）")
+	gm.close_mode()
+	await process_frame
+	ok(not gm.visible, "close_mode 隐藏")
+	m.queue_free()
+	await process_frame
+	await process_frame

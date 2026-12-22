@@ -7,6 +7,7 @@ const Char2D = preload("res://scripts/char2d.gd")
 const UI = preload("res://scripts/ui_kit.gd")
 const CGView = preload("res://scripts/cg_view.gd")
 const CharView = preload("res://scripts/char_view.gd")
+const GalleryMode = preload("res://scripts/gallery_mode.gd")
 const PetMode = preload("res://scripts/pet_mode.gd")
 const MainUI = preload("res://scripts/main_ui.gd")
 const Flow = preload("res://scripts/flow.gd")
@@ -69,6 +70,7 @@ var cur_bg := ""
 var dlg_bg: TextureRect
 var cg_view: Control = null
 var char_view: Control = null
+var gallery_mode: Control = null
 var dual_play: Control = null
 var flow: RefCounted = null
 var audio: Node = null
@@ -88,6 +90,7 @@ func _ready() -> void:
 	_build_post_fx()
 	_init_cg_view()
 	_init_char_view()
+	_init_gallery_mode()
 	_init_pet_view()
 	audio = AudioDirector.new()
 	add_child(audio)
@@ -481,6 +484,25 @@ func _open_char_view_for(id: String) -> void:
 func _close_char_view() -> void:
 	if char_view != null:
 		char_view.close_view()
+
+
+# ============================================================ 鉴赏模式（角色页，v6.5）
+func _init_gallery_mode() -> void:
+	gallery_mode = GalleryMode.new()
+	ui.add_child(gallery_mode)
+	gallery_mode.setup(self)
+
+
+func _open_gallery_mode(cid: String = "") -> void:
+	if gallery_mode != null:
+		gallery_mode.open_for(cid)
+
+
+func _open_dual_from_gallery(id: String) -> void:
+	# 鉴赏页的双修互动：直接 replay 模式进入，不检查 dual_done（幽姬在 gallery_mode 里已禁用）
+	if gallery_mode != null:
+		gallery_mode.visible = false
+	flow._open_dual_play(id, true)
 
 
 func _refresh_char_view() -> void:
