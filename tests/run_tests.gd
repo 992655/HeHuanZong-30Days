@@ -591,11 +591,19 @@ func _test_resources() -> void:
 					if fn.ends_with(".wav"):
 						wavs += 1
 	ok(wavs == 57, "voice/dual 共 57 条 WAV", str(wavs))
-	# 凌霜部件层 12×4 + 垫底图
+	# 部件层（凌霜 12×4=48 + 白芷 13×4=52 = 100）
+	var parts_need := {
+		"linshuang": ["01_body", "02_sword", "03_hair_back", "04_face", "05_brow_L", "06_brow_R",
+			"07_eye_L", "08_eye_R", "09_mouth", "10_hair_front", "11_hand_L", "12_hand_R"],
+		"baizhi": ["01_body", "02_hair_back", "03_face", "04_brow_L", "05_brow_R", "06_eye_L", "07_eye_R",
+			"08_mouth", "09_ear_L", "10_ear_R", "11_hair_front", "12_hand_L", "13_hand_R"],
+	}
 	var pm: Array = []
-	for u in range(4):
-		for n in ["01_body", "02_sword", "03_hair_back", "04_face", "05_brow_L", "06_brow_R",
-				"07_eye_L", "08_eye_R", "09_mouth", "10_hair_front", "11_hand_L", "12_hand_R"]:
-			if not ResourceLoader.exists("res://art/live2d_parts/linshuang_%d/%s.png" % [u, n]):
-				pm.append("linshuang_%d/%s" % [u, n])
-	ok(pm.is_empty(), "凌霜 4 套 × 12 层部件齐全", str(pm))
+	var pc := 0
+	for cid in parts_need.keys():
+		for u in range(4):
+			for n in parts_need[cid]:
+				pc += 1
+				if not ResourceLoader.exists("res://art/live2d_parts/%s_%d/%s.png" % [cid, u, n]):
+					pm.append("%s_%d/%s" % [cid, u, n])
+	ok(pm.is_empty() and pc == 100, "凌霜 48 + 白芷 52 = 100 层部件齐全", str(pm))

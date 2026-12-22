@@ -4,9 +4,9 @@
 为什么不能直接 resize 后存：step3_pack 把 alpha=0 处的 RGB 清零了；Godot 贴图线性过滤 + 缩小采样时，
 透明像素的黑色 RGB 会被混进边缘 → 部件接缝出现黑线/黑斑。这里先把颜色按 alpha 预乘做面积缩小，
 再用距离变换把最近的有效颜色填满 alpha=0 区域（RGB bleed），alpha 单独缩小后合成。
-用法：python tools/live2d_c/step4_parts.py | --dry-run | --help
+用法：python tools/live2d_c/step4_parts.py [--char linshuang|baizhi] | --dry-run | --help
 环境变量：HHZ_ROOT（工程根，默认按本脚本位置向上三级）
-产出：art/live2d_parts/linshuang_{0..3}/{01_body..12_hand_R}.png  (1024×1403 RGBA)
+产出：art/live2d_parts/<char>_{0..3}/<chars.py 里登记的层名>.png  (1024×1403 RGBA)
 """
 import os
 import sys
@@ -15,16 +15,13 @@ import cv2
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import chars  # noqa: E402
+
 ROOT = os.environ.get("HHZ_ROOT") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "art", "live2d_src")
 DST = os.path.join(ROOT, "art", "live2d_parts")
-NAMES = ["01_body", "02_sword", "03_hair_back", "04_face", "05_brow_L", "06_brow_R",
-         "07_eye_L", "08_eye_R", "09_mouth", "10_hair_front", "11_hand_L", "12_hand_R"]
 W, H = 1024, 1403
-
-# 需要向外扩 alpha 的层（让相邻层重叠 ~2px，避免两层各带半透明羽化边叠出黑缝）。
-# 五官小件（眉/眼/嘴）下面压着不透明的 04_face，不需要扩，扩了反而会把睫毛涂粗。
-DILATE = {"02_sword", "03_hair_back", "04_face", "10_hair_front", "11_hand_L", "12_hand_R"}
 
 
 def bleed(rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
@@ -49,8 +46,8 @@ def bleed(rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
     return out
 
 
-def convert(u: int, name: str) -> None:
-    im = Image.open(f"{SRC}/linshuang_{u}/layers/{name}.png").convert("RGBA")
+def convert(char_id: str, u: int, name: str, dilate_set) -> None:
+    im = Image.open(f"{SRC}/{char_id}_{u}/layers/{name}.png").convert("RGBA")
     a = np.asarray(im, dtype=np.float32)
     al = a[..., 3] / 255.0
     pm = a[..., :3] * al[..., None]
@@ -59,12 +56,12 @@ def convert(u: int, name: str) -> None:
     rgb = pm_s / np.maximum(al_s, 1e-4)[..., None]
     rgb = np.clip(rgb, 0, 255)
     rgb = bleed(rgb, al_s)
-    if name in DILATE:
+    if name in dilate_set:
         k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
         al_s = cv2.dilate(al_s, k)
         al_s = cv2.GaussianBlur(al_s, (3, 3), 0.55)
     out = np.dstack([rgb, al_s * 255.0]).round().clip(0, 255).astype(np.uint8)
-    od = f"{DST}/linshuang_{u}"
+    od = f"{DST}/{char_id}_{u}"
     os.makedirs(od, exist_ok=True)
     Image.fromarray(out, "RGBA").save(f"{od}/{name}.png", optimize=True)
 
@@ -74,23 +71,44 @@ def main() -> None:
     if "-h" in argv or "--help" in argv:
         print(__doc__)
         return
-    if "--dry-run" in argv:
+    char_id = "linshuang"
+    rest = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--char" and i + 1 < len(argv):
+            char_id = argv[i + 1]
+            i += 2
+            continue
+        if a.startswith("--char="):
+            char_id = a.split("=", 1)[1]
+            i += 1
+            continue
+        rest.append(a)
+        i += 1
+    cfg = chars.get(char_id)
+    names = [n for n, _k in cfg["layers"]]
+    dilate_set = set(cfg.get("dilate", []))
+    if "--dry-run" in rest:
         print("ROOT =", ROOT)
         print("SRC  =", SRC, "(存在)" if os.path.isdir(SRC) else "(缺失)")
         print("DST  =", DST)
+        print("CHAR =", char_id, "LAYERS =", len(names))
         return
-    missing = [os.path.join(SRC, "linshuang_%d" % u, "layers", n + ".png")
-               for u in range(4) for n in NAMES
-               if not os.path.exists(os.path.join(SRC, "linshuang_%d" % u, "layers", n + ".png"))]
+    rest = [x for x in rest if not x.startswith("--")]
+    us = [int(x) for x in rest] or [0, 1, 2, 3]
+    missing = [os.path.join(SRC, "%s_%d" % (char_id, u), "layers", n + ".png")
+               for u in us for n in names
+               if not os.path.exists(os.path.join(SRC, "%s_%d" % (char_id, u), "layers", n + ".png"))]
     if missing:
-        sys.exit("[错误] 缺少 %d 个分层输入（先跑 step2/step3）: %s%s"
-                 % (len(missing), ", ".join(missing[:3]), " ..." if len(missing) > 3 else ""))
+        sys.exit("[错误] 缺少 %d 个分层输入（先跑 step2/step3，--char %s）: %s%s"
+                 % (len(missing), char_id, ", ".join(missing[:3]), " ..." if len(missing) > 3 else ""))
     tot = 0
-    for u in range(4):
-        for n in NAMES:
-            convert(u, n)
-            tot += os.path.getsize(os.path.join(DST, "linshuang_%d" % u, n + ".png"))
-        print(f"[{u}] done", flush=True)
+    for u in us:
+        for n in names:
+            convert(char_id, u, n, dilate_set)
+            tot += os.path.getsize(os.path.join(DST, "%s_%d" % (char_id, u), n + ".png"))
+        print(f"[{char_id} {u}] done", flush=True)
     print(f"total {tot / 1e6:.2f} MB")
 
 

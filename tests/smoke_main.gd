@@ -15,10 +15,6 @@ const SHADER_FILES := [
 	"res://scripts/shaders/l2d_base.gdshader",
 	"res://scripts/shaders/l2d_fx.gdshader",
 ]
-const LAYER_NAMES := [
-	"01_body", "02_sword", "03_hair_back", "04_face", "05_brow_L", "06_brow_R",
-	"07_eye_L", "08_eye_R", "09_mouth", "10_hair_front", "11_hand_L", "12_hand_R",
-]
 const AUDIO_PATHS := [
 	AudioDirector.BGM_MAIN, AudioDirector.BGM_DUAL, AudioDirector.AMB_BREATH,
 	AudioDirector.SFX_SOFT, AudioDirector.SFX_HARD, AudioDirector.SFX_CLIMAX,
@@ -247,35 +243,47 @@ func _test_main_scene() -> void:
 
 # ------------------------------------------------------------ 3. Live2D 路径
 func _test_live2d() -> void:
-	print("[3] Live2D 路径（凌霜部件 12 层 / 非凌霜回退）")
+	print("[3] Live2D 路径（凌霜 12 层 + 白芷 13 层 / 其余角色回退）")
 	ok(Live2DModel.supports("linshuang") == true, "supports(linshuang) == true")
-	for cid in ["baizhi", "xiaoman", "canglan", "youji", "ghost"]:
+	ok(Live2DModel.supports("baizhi") == true, "supports(baizhi) == true")
+	for cid in ["xiaoman", "canglan", "youji", "ghost"]:
 		ok(Live2DModel.supports(cid) == false, "supports(%s) == false" % cid)
 	var host := Control.new()
 	root.add_child(host)
 	var m = Live2DModel.new()
 	host.add_child(m)
 	m.setup(host)
-	var ok_look: bool = m.set_look("linshuang", "idle", 0)
-	ok(ok_look == true and m.active == true, "set_look(linshuang, idle, 0) == true")
-	var missing_layers: Array = []
-	for ln in LAYER_NAMES:
-		if not (m.rects.has(ln) and m.rects[ln] != null and (m.rects[ln] as TextureRect).texture != null
-				and (m.rects[ln] as TextureRect).texture != m._dummy_tex):
-			missing_layers.append(ln)
-	ok(missing_layers.is_empty(), "12 层部件贴图全部载入", str(missing_layers))
-	ok(m.under_rect != null and m.under_rect.texture != null and m.under_rect.texture != m._dummy_tex,
-		"垫底整图已载入")
-	for u in range(4):
-		ok(m.set_look("linshuang", "idle", u) == true, "linshuang 换装 und=%d 返回 true" % u)
-	ok(m.set_look("baizhi", "idle", 0) == false and m.active == false, "set_look(baizhi) 返回 false 且停用")
+	for cid in ["linshuang", "baizhi"]:
+		var ok_look: bool = m.set_look(cid, "idle", 0)
+		ok(ok_look == true and m.active == true, "set_look(%s, idle, 0) == true" % cid)
+		var names: Array = Live2DModel.layer_names(cid)
+		var want: int = 12 if cid == "linshuang" else 13
+		ok(names.size() == want, "%s 层数 == %d" % [cid, want], str(names.size()))
+		var missing_layers: Array = []
+		for ln in names:
+			if not (m.rects.has(ln) and m.rects[ln] != null and (m.rects[ln] as TextureRect).texture != null
+					and (m.rects[ln] as TextureRect).texture != m._dummy_tex):
+				missing_layers.append(ln)
+		ok(missing_layers.is_empty(), "%s %d 层部件贴图全部载入" % [cid, want], str(missing_layers))
+		ok(m.under_rect != null and m.under_rect.texture != null and m.under_rect.texture != m._dummy_tex,
+			"%s 垫底整图已载入" % cid)
+		for u in range(4):
+			ok(m.set_look(cid, "idle", u) == true, "%s 换装 und=%d 返回 true" % [cid, u])
+	# 白芷专属：有狐耳层、无剑层；凌霜反之
+	m.set_look("baizhi", "idle", 0)
+	ok(m.rects.has("09_ear_L") and m.rects.has("10_ear_R") and not m.rects.has("02_sword") and not m.rects.has("04_face"),
+		"白芷层表：有 09_ear_L/10_ear_R、无 02_sword（编号后移一位）")
+	ok(m._r.has("ear") and m._r.has("hair_front") and m._r.has("handR"), "白芷部件种类映射 ear/hair_front/handR 已建")
+	m.set_look("linshuang", "idle", 0)
+	ok(m.rects.has("02_sword") and not m.rects.has("09_ear_L"), "切回凌霜：重建为 12 层（02_sword 在、09_ear_L 不在）")
+	ok(m.set_look("xiaoman", "idle", 0) == false and m.active == false, "set_look(xiaoman) 返回 false 且停用")
 	host.queue_free()
 
-	# 非凌霜：Char2D 走网格 shader 路径，不进 Live2D
+	# 非接入角色：Char2D 走网格 shader 路径，不进 Live2D
 	var host2 := Control.new()
 	root.add_child(host2)
 	var cards: Array = []
-	for cid in ["baizhi", "xiaoman", "canglan", "youji"]:
+	for cid in ["xiaoman", "canglan", "youji"]:
 		var card = Char2D.new()
 		card.size = Vector2(360, 440)
 		host2.add_child(card)
@@ -290,12 +298,13 @@ func _test_live2d() -> void:
 		ok(ResourceLoader.exists("res://art/char/%s_0.png" % cid), "%s 立绘文件存在" % cid)
 		ok(ResourceLoader.exists(Char2D.cut_bg_path(cid, 0)), "%s 分层背景存在" % cid)
 		ok(ResourceLoader.exists("res://art/cut/char/%s_0_fg.png" % cid), "%s 分层人物存在" % cid)
-	# 凌霜通过 Char2D 进入 Live2D
-	var lcard = Char2D.new()
-	lcard.size = Vector2(360, 440)
-	host2.add_child(lcard)
-	lcard.set_look("linshuang", "happy", 0)
-	ok(lcard._live_active == true and lcard._live != null, "Char2D(linshuang) 走 Live2D 且启用")
+	# 凌霜 / 白芷 通过 Char2D 进入 Live2D
+	for cid in ["linshuang", "baizhi"]:
+		var lcard = Char2D.new()
+		lcard.size = Vector2(360, 440)
+		host2.add_child(lcard)
+		lcard.set_look(cid, "happy", 0)
+		ok(lcard._live_active == true and lcard._live != null, "Char2D(%s) 走 Live2D 且启用" % cid)
 	host2.queue_free()
 
 

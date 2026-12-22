@@ -1,20 +1,21 @@
 extends Node
-## 合欢宗 · 2D 参数角色运行时（凌霜专用，v6.0 部件分层版）
+## 合欢宗 · 2D 参数角色运行时（v6.4：凌霜 12 层 + 白芷 13 层，逐角色 RIGS 表）
 ##
-## 用路线 C 从原画拆出的 12 层部件（art/live2d_parts/linshuang_<und>/01_body … 12_hand_R.png），
+## 用路线 C 从原画拆出的部件（art/live2d_parts/<char>_<und>/01_body.png …），
 ## 在 SubViewport 里按骨骼树逐层摆位——不再是「一张整卡刚性变换」，而是真正的分部件驱动：
 ##   身体骨骼  → 01_body（呼吸缩放 / 重心平移 / 侧倾 / 点击回弹）
-##      ├ 剑骨 → 02_sword（握点为轴，跟随身体的滞后轻摆）
-##   后发骨    → 03_hair_back（束发处为轴，二阶弹簧滞后 + 微风摆动）
-##   头骨      → 04_face / 05-06_brow / 07-08_eye / 09_mouth / 10_hair_front（绕颈根转头/歪头/点头）
+##      ├ 剑骨 → 02_sword（仅凌霜；握点为轴，跟随身体的滞后轻摆）
+##   后发骨    → 03/02_hair_back（束发处为轴，二阶弹簧滞后 + 微风摆动）
+##   头骨      → face / brow / eye / mouth / 狐耳(白芷 ear_L/ear_R) / hair_front（绕颈根转头/歪头/点头）
 ##               · 眼层绕各自眼心垂直压扁 = 真·眨眼；表情 = 眼睑半垂 + 眉位移/转动 + 嘴形 + 视线
 ##               · 五官层相对前发有 ±2px 视差滑移（转头时的立体感）
 ##               · fx 特效层（腮红/泪/汗）挂在头骨里，跟着脸走
-##   双手骨    → 11_hand_L / 12_hand_R（与身体同变换，绘制在最上）
+##   双手骨    → hand_L / hand_R（与身体同变换，绘制在最上）
 ##
-## 动作层沿用 v5.0 的参数体系：各轴错周期待机（6.53/3.53/5.53/15.53s）、非对称呼吸（吸 40% 呼 60%）、
-## 二阶阻尼弹簧（≤8ms 子步）、说话单向点头、点击 squash & stretch；新增 自动眨眼、后发/前发/剑 的
-## follow-through 弹簧。对外接口与 v4.8–v5.0 完全一致（char2d / char_view / dual_play / pet_mode / 预览台免改）。
+## 逐角色的层表 / 支点 / 表情表在 RIGS；supports(id) 按 RIGS + 四档部件文件存在性判断，
+## 缺任一层或目录不存在返回 false（调用方 Char2D 自动回退网格 shader，不会崩）。
+## 动作层沿用 v5.0 的参数体系：各轴错周期待机、非对称呼吸、二阶阻尼弹簧（≤8ms 子步）、说话单向点头、
+## 点击 squash & stretch、自动眨眼、后发/前发/剑 follow-through。对外接口与 v4.8–v6.3 一致。
 
 class Spring:
 	## 二阶阻尼弹簧：omega = 固有角频率(rad/s)，zeta = 阻尼比（<1 有回弹）
@@ -39,22 +40,46 @@ const CW := 864.0
 const CH := 1184.0
 const VW := 864
 const VH := 1184
-const PARTS_DIR := "res://art/live2d_parts/linshuang_%d/%s.png"
+const PARTS_DIR_FMT := "res://art/live2d_parts/%s_%d/%s.png"
+const FG_FMT := "res://art/cut/char/%s_%d_fg.png"
 const SHADER_FX := "res://scripts/shaders/l2d_fx.gdshader"
-const LAYER_NAMES := ["01_body", "02_sword", "03_hair_back", "04_face", "05_brow_L", "06_brow_R",
-	"07_eye_L", "08_eye_R", "09_mouth", "10_hair_front", "11_hand_L", "12_hand_R"]
 
-# ── 骨骼支点（864×1184 画布坐标，取自分层 bbox）
-const PIVOT_BODY := Vector2(432.0, 1040.0)   # 身体：衣摆着地处
-const PIVOT_NECK := Vector2(452.0, 425.0)    # 头组：颈根
-const PIVOT_HAIR := Vector2(330.0, 150.0)    # 后发：束发处
-const PIVOT_GRIP := Vector2(703.0, 800.0)    # 剑：握点
-const PIVOT_HF := Vector2(450.0, 190.0)      # 前发：头顶发冠处
-const EYE_L_C := Vector2(429.0, 299.5)
-const EYE_R_C := Vector2(504.0, 305.0)
-const BROW_L_C := Vector2(438.0, 288.0)
-const BROW_R_C := Vector2(511.0, 291.0)
-const MOUTH_C := Vector2(463.0, 370.5)
+## 逐角色骨骼配置（v6.4）：
+##   layers：按绘制顺序（底→顶）列 [层文件名, 部件种类]；种类决定挂哪根骨骼、用哪个 pivot
+##   pivots：864×1184 画布坐标（从 art/live2d_parts/<id>_0 各层 alpha 包围盒实测）
+## 凌霜 = 12 层（含 02_sword）；白芷 = 13 层（无剑；新增狐耳 09_ear_L / 10_ear_R，随头骨）。
+const RIGS := {
+	"linshuang": {
+		"layers": [
+			["01_body", "body"], ["02_sword", "sword"], ["03_hair_back", "hair"],
+			["04_face", "face"], ["05_brow_L", "browL"], ["06_brow_R", "browR"],
+			["07_eye_L", "eyeL"], ["08_eye_R", "eyeR"], ["09_mouth", "mouth"],
+			["10_hair_front", "hair_front"], ["11_hand_L", "handL"], ["12_hand_R", "handR"],
+		],
+		"pivots": {
+			"body": Vector2(432.0, 1040.0), "neck": Vector2(452.0, 425.0), "hair": Vector2(330.0, 150.0),
+			"grip": Vector2(703.0, 800.0), "hair_front": Vector2(450.0, 190.0),
+			"eyeL": Vector2(429.0, 299.5), "eyeR": Vector2(504.0, 305.0),
+			"browL": Vector2(438.0, 288.0), "browR": Vector2(511.0, 291.0), "mouth": Vector2(463.0, 370.5),
+		},
+	},
+	"baizhi": {
+		"layers": [
+			["01_body", "body"], ["02_hair_back", "hair"], ["03_face", "face"],
+			["04_brow_L", "browL"], ["05_brow_R", "browR"], ["06_eye_L", "eyeL"], ["07_eye_R", "eyeR"],
+			["08_mouth", "mouth"], ["09_ear_L", "ear"], ["10_ear_R", "ear"],
+			["11_hair_front", "hair_front"], ["12_hand_L", "handL"], ["13_hand_R", "handR"],
+		],
+		"pivots": {
+			"body": Vector2(432.0, 1040.0), "neck": Vector2(424.0, 425.0), "hair": Vector2(430.0, 140.0),
+			"hair_front": Vector2(435.0, 130.0),
+			"eyeL": Vector2(369.0, 322.0), "eyeR": Vector2(462.0, 300.0),
+			"browL": Vector2(376.0, 299.0), "browR": Vector2(458.0, 286.0), "mouth": Vector2(430.0, 384.0),
+		},
+	},
+}
+
+static var _supports_cache: Dictionary = {}
 
 # ── 幅度常量（像素 / 度 / 比例）
 const R_BODY_X := 10.0         # 重心左右平移 px（每 1.0）
@@ -192,6 +217,10 @@ var _manual := false
 var _man := {}
 
 var vp: SubViewport = null
+var _rig_root: Control = null
+var _rig: Dictionary = {}
+var _rig_char := ""
+var _r: Dictionary = {}         # 部件种类 -> TextureRect（body/sword/hair/face/browL/browR/eyeL/eyeR/mouth/ear/hair_front/handL/handR）
 var body_bone: Control = null
 var sword_bone: Control = null
 var hair_bone: Control = null
@@ -204,8 +233,31 @@ var fx_rect: TextureRect = null
 var fx_mat: ShaderMaterial = null
 
 
+## 该角色所有层名（按绘制顺序）；未登记角色返回 []。
+static func layer_names(id: String) -> Array:
+	if not RIGS.has(id):
+		return []
+	var out: Array = []
+	for pair in RIGS[id]["layers"]:
+		out.append(pair[0])
+	return out
+
+
 static func supports(id: String) -> bool:
-	return id == "linshuang"
+	## 判据：RIGS 已登记 + 四档衣装 × 全部层文件都能 load（缺任一张 → false，回退网格 shader）
+	if _supports_cache.has(id):
+		return bool(_supports_cache[id])
+	var ok := RIGS.has(id)
+	if ok:
+		for u in range(4):
+			for pair in RIGS[id]["layers"]:
+				if not ResourceLoader.exists(PARTS_DIR_FMT % [id, u, pair[0]]):
+					ok = false
+					break
+			if not ok:
+				break
+	_supports_cache[id] = ok
+	return ok
 
 
 func setup(host_ref: Control) -> void:
@@ -223,42 +275,96 @@ func setup(host_ref: Control) -> void:
 	vp.gui_disable_input = true
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vp)
+	# char_id 若在 setup 前已设（set_look 先调）则在此时补建骨骼
+	if char_id != "" and supports(char_id):
+		_ensure_rig(char_id)
+	set_process(true)
 
-	# 身体骨骼（含剑骨）
-	body_bone = _bone(vp, PIVOT_BODY)
-	# 垫底整图（原画 fg）：只在后发/剑/头组相对错位的最小缝隙里露出，避免透出背景
+
+func _ensure_rig(id: String) -> void:
+	if _rig_char == id and _rig_root != null and is_instance_valid(_rig_root):
+		return
+	_build_rig(id)
+
+
+func _build_rig(id: String) -> void:
+	## 按 RIGS[id] 重建全部骨骼与层节点（可换角色重建：先释放旧的 _rig_root）
+	_rig = RIGS[id]
+	_rig_char = id
+	var piv: Dictionary = _rig["pivots"]
+	if _rig_root != null and is_instance_valid(_rig_root):
+		vp.remove_child(_rig_root)
+		_rig_root.queue_free()
+	_rig_root = Control.new()
+	_rig_root.position = Vector2.ZERO
+	_rig_root.size = Vector2(CW, CH)
+	_rig_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vp.add_child(_rig_root)
+	rects.clear()
+	_r.clear()
+	body_bone = null
+	sword_bone = null
+	hair_bone = null
+	head_bone = null
+	hand_l_bone = null
+	hand_r_bone = null
+	under_rect = null
+	fx_rect = null
+
+	var head_layers: Array = []
+	var hand_layers: Array = []
+	body_bone = _bone(_rig_root, piv["body"])
+	# 垫底整图（原画 fg）：只在部件相对错位的最小缝隙里露出，避免透出背景
 	under_rect = _layer(body_bone, "")
-	rects["01_body"] = _layer(body_bone, "01_body")
-	sword_bone = _bone(body_bone, PIVOT_GRIP)
-	rects["02_sword"] = _layer(sword_bone, "02_sword")
-	# 后发骨骼
-	hair_bone = _bone(vp, PIVOT_HAIR)
-	rects["03_hair_back"] = _layer(hair_bone, "03_hair_back")
-	# 头骨骼（脸 / 眉 / 眼 / 嘴 / 前发 / 情绪特效）
-	head_bone = _bone(vp, PIVOT_NECK)
-	rects["04_face"] = _layer(head_bone, "04_face")
-	rects["05_brow_L"] = _layer(head_bone, "05_brow_L")
-	rects["06_brow_R"] = _layer(head_bone, "06_brow_R")
-	rects["07_eye_L"] = _layer(head_bone, "07_eye_L")
-	rects["08_eye_R"] = _layer(head_bone, "08_eye_R")
-	rects["09_mouth"] = _layer(head_bone, "09_mouth")
-	rects["10_hair_front"] = _layer(head_bone, "10_hair_front")
+	for pair in _rig["layers"]:
+		var nm: String = pair[0]
+		var kind: String = pair[1]
+		if kind == "body":
+			rects[nm] = _layer(body_bone, nm)
+			_r["body"] = rects[nm]
+		elif kind == "sword":
+			sword_bone = _bone(body_bone, piv["grip"])
+			rects[nm] = _layer(sword_bone, nm)
+			_r["sword"] = rects[nm]
+		elif kind == "hair":
+			hair_bone = _bone(_rig_root, piv["hair"])
+			rects[nm] = _layer(hair_bone, nm)
+			_r["hair"] = rects[nm]
+		elif kind == "handL" or kind == "handR":
+			hand_layers.append(pair)
+		else:
+			head_layers.append(pair)
+
+	# 头骨（颈根为轴）：脸 / 眉 / 眼 / 嘴 / 耳 / 前发 / 情绪特效，按 layers 顺序叠
+	head_bone = _bone(_rig_root, piv["neck"])
+	for pair in head_layers:
+		var nm2: String = pair[0]
+		var kind2: String = pair[1]
+		rects[nm2] = _layer(head_bone, nm2)
+		_r[kind2] = rects[nm2]
 	fx_rect = _layer(head_bone, "")
 	fx_rect.material = fx_mat
 	fx_rect.texture = _dummy_tex
-	# 双手（最上层，跟随身体变换）
-	hand_l_bone = _bone(vp, PIVOT_BODY)
-	rects["11_hand_L"] = _layer(hand_l_bone, "11_hand_L")
-	hand_r_bone = _bone(vp, PIVOT_BODY)
-	rects["12_hand_R"] = _layer(hand_r_bone, "12_hand_R")
 
-	(rects["05_brow_L"] as TextureRect).pivot_offset = BROW_L_C
-	(rects["06_brow_R"] as TextureRect).pivot_offset = BROW_R_C
-	(rects["07_eye_L"] as TextureRect).pivot_offset = EYE_L_C
-	(rects["08_eye_R"] as TextureRect).pivot_offset = EYE_R_C
-	(rects["09_mouth"] as TextureRect).pivot_offset = MOUTH_C
-	(rects["10_hair_front"] as TextureRect).pivot_offset = PIVOT_HF
-	set_process(true)
+	# 双手（最上层，跟随身体变换）
+	for pair in hand_layers:
+		var nm3: String = pair[0]
+		var kind3: String = pair[1]
+		var hb: Control = _bone(_rig_root, piv["body"])
+		if kind3 == "handL":
+			hand_l_bone = hb
+		else:
+			hand_r_bone = hb
+		rects[nm3] = _layer(hb, nm3)
+		_r[kind3] = rects[nm3]
+
+	# 各部件绕自身枢轴旋转/缩放
+	(_r["browL"] as TextureRect).pivot_offset = piv["browL"]
+	(_r["browR"] as TextureRect).pivot_offset = piv["browR"]
+	(_r["eyeL"] as TextureRect).pivot_offset = piv["eyeL"]
+	(_r["eyeR"] as TextureRect).pivot_offset = piv["eyeR"]
+	(_r["mouth"] as TextureRect).pivot_offset = piv["mouth"]
+	(_r["hair_front"] as TextureRect).pivot_offset = piv["hair_front"]
 
 
 func _load_shaders() -> void:
@@ -307,14 +413,20 @@ func get_output() -> Texture2D:
 
 
 func set_look(id: String, ex: String = "idle", und: int = 0) -> bool:
-	char_id = id
 	if not supports(id):
+		char_id = id
 		active = false
 		if vp != null:
 			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return false
-	var ex2: String = ex if EXPR.has(ex) else "idle"
 	var changed := false
+	if id != char_id or id != _rig_char:
+		char_id = id
+		if built:
+			_ensure_rig(id)
+			undress = -1
+		changed = true
+	var ex2: String = ex if EXPR.has(ex) else "idle"
 	if ex2 != expr:
 		expr = ex2
 		changed = true
@@ -363,11 +475,12 @@ func set_wind(w: float) -> void:
 func _apply_outfit(u: int) -> void:
 	if rects.is_empty():
 		return
-	for n in LAYER_NAMES:
-		var tx: Texture2D = _tex(PARTS_DIR % [u, n])
+	for pair in RIGS[char_id]["layers"]:
+		var n: String = pair[0]
+		var tx: Texture2D = _tex(PARTS_DIR_FMT % [char_id, u, n])
 		(rects[n] as TextureRect).texture = tx if tx != null else _dummy_tex
 	if under_rect != null:
-		var ut: Texture2D = _tex("res://art/cut/char/linshuang_%d_fg.png" % u)
+		var ut: Texture2D = _tex(FG_FMT % [char_id, u])
 		under_rect.texture = ut if ut != null else _dummy_tex
 
 
@@ -577,32 +690,32 @@ func _apply_rig(dt: float) -> void:
 		var h_tgt: float = ang_x * R_HAIR_ROT_X + ang_z * R_HAIR_ROT_Z + _wind * R_HAIR_WIND * sin(TAU * t / 4.7 + 0.6)
 		hair_bone.rotation = deg_to_rad(_sp_hair.step(h_tgt, 4.2, 0.45, dt))
 
-	# ── 前发：随头转，另有极轻的滞后微旋
-	if rects.has("10_hair_front"):
+	# ── 前发：随头转，另有极轻的滞后微旋（狐耳随头骨整体动，无独立弹簧）
+	if _r.has("hair_front"):
 		var hf_tgt: float = ang_x * R_HF_ROT_X + ang_z * R_HF_ROT_Z
-		(rects["10_hair_front"] as TextureRect).rotation = deg_to_rad(_sp_hf.step(hf_tgt, 5.2, 0.50, dt))
+		(_r["hair_front"] as TextureRect).rotation = deg_to_rad(_sp_hf.step(hf_tgt, 5.2, 0.50, dt))
 
 	# ── 五官：转头视差滑移 + 表情通道 + 眨眼 + 视线
 	var fdx: float = ang_x * R_FEATURE_SLIDE
-	if rects.has("04_face"):
-		(rects["04_face"] as TextureRect).position = Vector2(fdx, 0.0)
-	if rects.has("05_brow_L"):
-		var bl := rects["05_brow_L"] as TextureRect
+	if _r.has("face"):
+		(_r["face"] as TextureRect).position = Vector2(fdx, 0.0)
+	if _r.has("browL"):
+		var bl := _r["browL"] as TextureRect
 		bl.position = Vector2(fdx, float(_rig_ch["browL_dy"]))
 		bl.rotation = deg_to_rad(float(_rig_ch["browL_rot"]))
-	if rects.has("06_brow_R"):
-		var brt := rects["06_brow_R"] as TextureRect
+	if _r.has("browR"):
+		var brt := _r["browR"] as TextureRect
 		brt.position = Vector2(fdx, float(_rig_ch["browR_dy"]))
 		brt.rotation = deg_to_rad(float(_rig_ch["browR_rot"]))
 	var eye_sy: float = maxf(0.05, float(_rig_ch["eye_sy"]) * (1.0 - BLINK_SQUASH * _blink))
 	var eye_pos := Vector2(fdx + _gaze_px.x, _gaze_px.y)
-	for en in ["07_eye_L", "08_eye_R"]:
-		if rects.has(en):
-			var e := rects[en] as TextureRect
+	for ek in ["eyeL", "eyeR"]:
+		if _r.has(ek):
+			var e := _r[ek] as TextureRect
 			e.position = eye_pos
 			e.scale = Vector2(1.0, eye_sy)
-	if rects.has("09_mouth"):
-		var m := rects["09_mouth"] as TextureRect
+	if _r.has("mouth"):
+		var m := _r["mouth"] as TextureRect
 		m.position = Vector2(fdx, 0.0)
 		m.scale = Vector2(1.0 + 0.03 * _talk, float(_rig_ch["mouth_sy"]) * (1.0 + 0.16 * _talk))
 
