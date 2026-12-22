@@ -1,0 +1,40 @@
+﻿group,file,width,height,size_kb,chunks,meta_keys,meta_key_used,has_meta,format,ckpt,sampler,scheduler,steps,cfg,seed,vae,latent,issues,verdict
+art/char,baizhi_0.png,864,1184,1615.1,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,baizhi_1.png,864,1184,1601.7,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,baizhi_2.png,864,1184,1405.2,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,baizhi_3.png,864,1184,1513.4,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,canglan_0.png,864,1184,1617.9,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,canglan_1.png,864,1184,1764.5,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,canglan_2.png,864,1184,1453.9,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,canglan_3.png,864,1184,1538.0,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,linshuang_0.png,864,1184,1518.0,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,linshuang_1.png,864,1184,1725.7,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,linshuang_2.png,864,1184,1621.0,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,linshuang_3.png,864,1184,1468.3,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,xiaoman_0.png,864,1184,1407.1,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,xiaoman_1.png,864,1184,1643.8,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,youji_0.png,864,1184,1400.9,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,youji_1.png,864,1184,1552.4,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,youji_2.png,864,1184,1357.1,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/char,youji_3.png,864,1184,1440.5,"IDAT,IEND,IHDR",,,False,,—,—,—,—,—,—,随 ckpt 内置,—,,无元数据
+art/pose,baizhi_cowgirl.png,896,1344,1421.7,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,baizhi_doggy.png,896,1344,1298.4,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,baizhi_lap.png,896,1344,1427.5,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,baizhi_missionary.png,896,1344,1426.5,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,baizhi_prelude.png,896,1344,1338.1,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.2,12346,随 ckpt 内置,896x1344,cfg 期望 5.0 实际 5.2,离群
+art/pose,baizhi_side.png,896,1344,1353.9,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,baizhi_standing.png,896,1344,1248.7,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,canglan_cowgirl.png,896,1344,1405.3,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,canglan_doggy.png,896,1344,1392.2,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,canglan_lap.png,896,1344,1361.1,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,canglan_missionary.png,896,1344,1356.7,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,canglan_prelude.png,896,1344,1333.0,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.2,12372,随 ckpt 内置,896x1344,cfg 期望 5.0 实际 5.2,离群
+art/pose,canglan_side.png,896,1344,1310.8,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,canglan_standing.png,896,1344,1182.8,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12372,随 ckpt 内置,896x1344,,通过
+art/pose,linshuang_cowgirl.png,896,1344,1338.2,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,linshuang_doggy.png,896,1344,1173.5,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,linshuang_lap.png,896,1344,1297.7,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,linshuang_missionary.png,896,1344,1335.8,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,linshuang_prelude.png,896,1344,1328.0,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.2,12350,随 ckpt 内置,896x1344,cfg 期望 5.0 实际 5.2,离群
+art/pose,linshuang_side.png,896,1344,1258.4,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
+art/pose,linshuang_standing.png,896,1344,1142.6,"IDAT,IEND,IHDR,tEXt",prompt,prompt,True,api,NoobAI-XL-v1.0.safetensors,euler_ancestral,normal,30,5.0,12346,随 ckpt 内置,896x1344,,通过
