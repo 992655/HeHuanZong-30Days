@@ -35,3 +35,10 @@
 - 仓库不再随每次改动膨胀；历史提交里的旧对象不会消失（要彻底瘦身需重写历史，风险大，不做）。
 - 新克隆想跑需要 2048 底图时：按 `art/live2d_src/README_live2d_C.md` 用 `tools/live2d_c/step1_upscale.py --char <id>` 等重跑生成（本机已有，不必重跑）。
 - 沧澜分层（B1）同样只提交 `art/live2d_parts/canglan_*`（运行时用）；`art/live2d_src/` 产物本地保留、不入库。
+
+## 4. 凌霜裸体底 canon（2026-12-22 帅柯定）
+
+- 定稿图：`预览/裸体底_定稿/linshuang_nude_base_s12347.png`（896×1344；原文件 `tools/_probe/nude_base/linshuang_nude_faceid_s12347.png`）
+- 生成方式：IPAdapter FaceID plusv2（SDXL），参考图 `art/char/linshuang_0.png`；`weight 0.9 / weight_faceidv2 1.0 / lora 0.6 / end_at 0.85`；NoobAI-XL-v1.0，30 步，CFG 5.0，euler_ancestral + normal，seed 12347；脚本 `tools/_probe/gen_nude_faceid.py`。
+- 说明：不是硬贴原图脸；脸由 FaceID 身份约束在生成阶段给入。ArcFace 余弦 0.245 只是数字（动漫脸该指标不可靠），以帅柯肉眼为准。
+- 后续若用它叠衣/切层：先走 `tools/normalize_char_canvas.py` dry-run 对照 §2 参数，再进 `art/`。
