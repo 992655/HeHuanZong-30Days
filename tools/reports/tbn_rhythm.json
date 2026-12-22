@@ -50,6 +50,68 @@
     "NEGLXE_SheJing_Once": 8.47,
     "NEGLXE_YeTi_Loop": 4.0
    }
+  },
+  "DSJZC (sk_2604ada0)": {
+   "bones": 217,
+   "slots": 151,
+   "size": [
+    4662,
+    2902
+   ],
+   "anims": {
+    "DSJZC_ChaRu_Loop": 1.67,
+    "DSJZC_DaiJi_Loop": 2.0,
+    "DSJZC_GaoChao_Once": 2.0,
+    "DSJZC_RenNai_Loop": 0.8,
+    "DSJZC_RuoCuo_Loop": 2.0,
+    "DSJZC_WanBi_Loop": 3.67
+   }
+  },
+  "MJMZC (sk_28be0010)": {
+   "bones": 405,
+   "slots": 372,
+   "size": null,
+   "anims": {
+    "MJMZC_AnMo_Loop": 9.33,
+    "MJMZC_ChaRu_Loop": 8.33,
+    "MJMZC_DaiJi_Loop": 6.0,
+    "MJMZC_GaoChao_Loop": 3.13,
+    "MJMZC_GaoChao_Loop2": 1.8,
+    "MJMZC_SheJi_Once": 3.53,
+    "MJMZC_WanBi_Loop": 6.0
+   }
+  },
+  "YSXE (sk_29920010)": {
+   "bones": 421,
+   "slots": 363,
+   "size": [
+    6791,
+    4992
+   ],
+   "anims": {
+    "YSXE_BaYi_Loop": 4.67,
+    "YSXE_ChaRu_Loop": 1.0,
+    "YSXE_DaiJi_Loop": 6.0,
+    "YSXE_GaoChao_Once": 5.13,
+    "YSXE_JiaSu_Loop": 0.67,
+    "YSXE_WanBi_Loop": 5.33
+   }
+  },
+  "MJMXE (sk_29a80010)": {
+   "bones": 320,
+   "slots": 398,
+   "size": [
+    4662,
+    3020
+   ],
+   "anims": {
+    "MJMSXE_JiaSu_Loop": 2.0,
+    "MJMXE_BaYi_Loop": 7.33,
+    "MJMXE_ChaRu_Loop": 2.33,
+    "MJMXE_DaiJi_Loop": 4.0,
+    "MJMXE_GaoChao_Once": 6.07,
+    "MJMXE_WanBi_Loop": 4.0
+   }
   }
  },
  "rhythm_negcz": {
@@ -213,5 +275,118 @@
  "notes": {
   "wave16": "CJYZ_pigu 的 Y 位移按相位折叠成 16 格，单位=px（骨架身高 2411px）；amp_pct_h=幅度占身高百分比",
   "caveat": "DaiJi/QianXi/WanBi 为多段叙事动画，自相关在 0.25s 下限处截断，不代表 0.25s 周期；ChaRu/JiaSu 的周期可靠"
+ },
+ "rhythm_round2": {
+  "DSJZC_ChaRu_Loop": {
+   "clip_s": 1.67,
+   "driver": "zong34",
+   "amp_px": {
+    "dx": 207,
+    "dy": 176
+   },
+   "period_s": 0.8,
+   "freq_per_min": 75
+  },
+  "DSJZC_WanBi_Loop": {
+   "clip_s": 3.67,
+   "driver": "zong85",
+   "amp_px": {
+    "dx": 63,
+    "dy": 30
+   },
+   "period_s": 1.8,
+   "freq_per_min": 33
+  },
+  "MJMZC_ChaRu_Loop": {
+   "clip_s": 8.33,
+   "driver": "zong9",
+   "amp_px": {
+    "dx": 0,
+    "dy": 1148
+   },
+   "period_s": 1.18,
+   "freq_per_min": 51
+  },
+  "MJMZC_GaoChao_Loop": {
+   "clip_s": 3.13,
+   "driver": "zong7",
+   "amp_px": {
+    "dx": 0,
+    "dy": 967
+   },
+   "period_s": 0.5,
+   "freq_per_min": 120,
+   "note": "峰值 0.33/0.93/1.33/1.8/2.27/2.8，逐渐加速"
+  },
+  "MJMZC_GaoChao_Loop2": {
+   "clip_s": 1.8,
+   "driver": "zong7",
+   "amp_px": {
+    "dx": 0,
+    "dy": 967
+   },
+   "period_s": 0.44,
+   "freq_per_min": 136
+  },
+  "YSXE_ChaRu_Loop": {
+   "clip_s": 1.0,
+   "driver": "zong10",
+   "amp_px": {
+    "dx": 0,
+    "dy": 859
+   },
+   "period_s": 1.0,
+   "freq_per_min": 60
+  },
+  "YSXE_JiaSu_Loop": {
+   "clip_s": 0.67,
+   "driver": "zong10",
+   "amp_px": {
+    "dx": 0,
+    "dy": 859
+   },
+   "period_s": 0.67,
+   "freq_per_min": 90
+  },
+  "YSXE_GaoChao_Once": {
+   "clip_s": 5.13,
+   "driver": "zong10",
+   "amp_px": {
+    "dx": 711,
+    "dy": 874
+   },
+   "period_s": 0.5,
+   "freq_per_min": 120
+  },
+  "MJMXE_ChaRu_Loop": {
+   "clip_s": 2.33,
+   "driver": "zong3",
+   "amp_px": {
+    "dx": 374,
+    "dy": 30
+   },
+   "period_s": 0.78,
+   "freq_per_min": 77
+  },
+  "MJMSXE_JiaSu_Loop": {
+   "clip_s": 2.0,
+   "driver": "zong3",
+   "amp_px": {
+    "dx": 446,
+    "dy": 22
+   },
+   "period_s": 0.66,
+   "freq_per_min": 91
+  },
+  "MJMXE_GaoChao_Once": {
+   "clip_s": 6.07,
+   "driver": "zong3",
+   "amp_px": {
+    "dx": 374,
+    "dy": 30
+   },
+   "period_s": 0.66,
+   "freq_per_min": 91
+  }
  }
 }

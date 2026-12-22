@@ -105,3 +105,51 @@ dotnet skeldump\bin\Release\net8.0\skeldump.dll skel2\sk_25f40010.bin
 - `tools/_tbn/`（内存转储、骨架 JSON、spine-csharp 副本）共约 450MB，已加入 `.gitignore`，不提交。
 - 骨架/贴图是对方游戏资产，不入库、不搬运；只保留本报告与节奏数值。
 - 我们自己的「凌霜 12 层错层（剑/头饰被归进后发）」「样貌 face-lock」仍是待办，本次未动。
+
+
+---
+
+## 6. 第二轮抓取（2026-12-22 15:52，换到另一组 HCG 场景后）
+
+换图后重扫内存：骨架哈希从 10 个增到 14 个，新出现 **4 套独立堆副本**（`tools/_tbn/skel3`，同样 `+0x10` 字节数组）：
+
+| 骨架 | 代号 | 骨骼 | 槽位 | 画布 | 动画数 |
+|---|---|---|---|---|---|
+| DSJZC | DSJ | 217 | 151 | 4662×2902 | 6 |
+| MJMZC | MJM | 405 | 372 | （header 0，以 JSON 为准） | 7 |
+| YSXE | YS | 421 | 363 | 6791×4992 | 6 |
+| MJMXE | MJM | 320 | 398 | 4662×3020 | 6 |
+
+动画清单：
+
+- **DSJZC**：`ChaRu_Loop 1.67s`、`DaiJi_Loop 2.00s`、`GaoChao_Once 2.00s`、`RenNai_Loop 0.80s`、`RuoCuo_Loop 2.00s`、`WanBi_Loop 3.67s`
+- **MJMZC**：`AnMo_Loop 9.33s`、`ChaRu_Loop 8.33s`、`DaiJi_Loop 6.00s`、`GaoChao_Loop 3.13s`、`GaoChao_Loop2 1.80s`、`SheJi_Once 3.53s`、`WanBi_Loop 6.00s`
+- **YSXE**：`BaYi_Loop 4.67s`、`ChaRu_Loop 1.00s`、`DaiJi_Loop 6.00s`、`GaoChao_Once 5.13s`、`JiaSu_Loop 0.67s`、`WanBi_Loop 5.33s`
+- **MJMXE**：`JiaSu_Loop 2.00s`、`BaYi_Loop 7.33s`、`ChaRu_Loop 2.33s`、`DaiJi_Loop 4.00s`、`GaoChao_Once 6.07s`、`WanBi_Loop 4.00s`
+
+### 第二轮实测节奏
+
+| 动画 | 主骨骼 | 周期 | 次/分 | 位移幅度(px) | 备注 |
+|---|---|---|---|---|---|
+| DSJZC_ChaRu_Loop | zong34 | ~0.80s | **75** | dx 207 / dy 176 | 峰在 0.20/0.97（x）与 0.53/1.33（y） |
+| DSJZC_WanBi_Loop | zong85 | 1.80s | 33 | dx 63 / dy 30 | 收尾慢摆 |
+| MJMZC_ChaRu_Loop | zong9 | **1.18s** | **51** | dy 1148 | 自相关 r=0.67 |
+| MJMZC_GaoChao_Loop | zong7 | 峰值间隔 0.5s→0.6s | 64→120 加速 | dy 967 | 峰值 0.33/0.93/1.33/1.8/2.27/2.8 |
+| MJMZC_GaoChao_Loop2 | zong7 | 0.44s | **136** | dy 967 | r=0.90，最快档 |
+| YSXE_ChaRu_Loop | zong10 | 1.00s | 60 | dy 859 | 单周期 |
+| YSXE_JiaSu_Loop | zong10 | 0.67s | **90** | dy 859 | 同幅提速 1.5× |
+| YSXE_GaoChao_Once | zong10 | 0.50s | **120** | dx 711 / dy 874 | r=0.59 |
+| MJMXE_ChaRu_Loop | zong3 | 0.78s | 77 | dx 374 / dy 30 | r=1.00 |
+| MJMSXE_JiaSu_Loop | zong3 | 0.66s | 91 | dx 446 / dy 22 | r=0.99 |
+| MJMXE_GaoChao_Once | zong3 | 0.66s | 91 | dx 374 / dy 30 | |
+
+### 规律总结（多角色交叉验证）
+
+- 抽送基频落在 **51~77 次/分**（NEGLZC 57、DSJ 75、MJM 51、MJM2 77、YS 60），全在 55±20 区间。
+- 加速档是 **同幅把周期压到 0.53~0.67 倍**（≈90~112 次/分），与第一轮 NEGLZC 的 1.05→0.53 完全同构。
+- 高潮档两个特征：**周期再缩到 0.44~0.5s（120~136 次/分）** 和 **幅度暴增**（MJM dy 768→967、NEGL dy 78→131）。
+- 待机/收尾都是 1.8~2.0s 的慢摆（23~33 次/分），无快节奏。
+
+### 已覆盖的角色
+
+游戏内 8 个角色共 15 条资源路径（`fs_a/b_{dsj,jls,mjm,myz,negl,xsm,ys,zxs}`）；目前已拿到 **5 个角色**：negl（两形态）、xsm、dsj、mjm（两形态）、ys。**缺 3 个**：`myz`、`zxs`、`jls`（需再切到对应角色的 HCG 缩略图再扫一次内存）。
