@@ -1046,3 +1046,8 @@ README_使用说明.txt               本文件
   现有 baizhi/canglan/linshuang 三张 *_prelude.png 仍是 5.2（历史图不重画），审计继续标离群；若重出 prelude 会按 5.0 写入并在下次审计变通过。
 · E9：README v6.1 历史段“仍待办：dual_play 体位平行数组合并…”加注：其中体位数组合并、事件 bg、直下标收口、工具链缓存防御已在 v6.3 完成；export_presets/图标/LICENSE 仍暂缓。
 · 未动（等帅柯拍板）：A1/A2 归一化是否替换 fg（建议不替换，只留档）、A4 每角色 canon 定版图登记、A5/D5 art/live2d_src 移出跟踪或 LFS；B 系列沧澜/小满/幽姬、D 发布项、E7/E8 等其余 E 类。
+· 拍板记录（2026-12-22，帅柯「先干吧」）：
+  - A1 接受归一化参数（864×1184 / 身高 1100 / 脚底距底边 24 / 居中 / alpha>8）登记；A2 不替换现有 art/cut/char/*_fg.png，只留档（新图进库前用 dry-run 把关）。
+  - A4 每角色 canon = 正装 <id>_0（linshuang/baizhi/canglan/xiaoman/youji）；登记表与规则见 tools/reports/canon_chars.md。
+  - A5 art/live2d_src/ 停止跟踪：.gitignore 加 art/live2d_src/* 并保留 .gdignore + README_live2d_C.md；git rm -r --cached 212 个 PSD/底图/分层文件，
+    本机 364MB 保留不动；历史对象不删；以后需要 2048 底图时按 README_live2d_C.md 用 tools/live2d_c/step1-4 --char 重建。

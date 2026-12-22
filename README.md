@@ -107,6 +107,7 @@ README_使用说明.txt       完整使用 / 修改 / 验证说明（二十四�
   - 白芷草稿级限制（写进交付）：und1–3 的 `hair_addL/R`、`hair_back` SAM 掩码会把白衣/红袍一起圈进 → 置空（`02_hair_back.png` 为透明占位，那部分后发像素归 `01_body`，不独立摆）；und1–3 睁眼更圆 → 眼部 SAM 框单独收紧；狐耳随头骨整体动。
   - 预览：`预览/白芷Live2D/1_白芷vs凌霜_并排动作.mp4`（864×1184 并排，25fps 276 帧，待机+自动眨眼→转头→点击回弹×2→四套换装）、`1_白芷vs凌霜_并排动作.gif`、`2_白芷_表情对照.jpg`、`3_白芷_四套衣装.jpg`、`4_白芷_转头特写.jpg`。临时探测任务（`tools/_l2d_probe/render_baizhi_l2d*.gd`）未入库。
   - **待办清理**（对应《合欢宗_未完成项全清单.md》，2026-12-22）：**A3** 归一化对照拼图副本入库 `预览/画布归一化_对照拼图.jpg`（源 `tools/_normalized_out/comparison_sheet.jpg`，1.6MB）；**C5** `tools/gen_pose_art.py` 默认 CFG 5.2 → **5.0**（与审计基线、18/21 张现存 pose 一致；3 张历史 `*_prelude` 仍为 5.2 → 审计里继续标离群，重出才变 5.0）；**E9** 上一条 v6.1 历史段的“仍待办”加注说明哪些已在 v6.3 完成。
+  - **拍板记录（2026-12-22，帅柯「先干吧」）**：**A1** 接受归一化参数登记（864×1184 / 身高 1100 / 底距 24）；**A2** 不替换现有 `art/cut/char/*_fg.png`（只留档）；**A4** 每角色 canon = 正装 `<id>_0`；**A5** `art/live2d_src/` 停止跟踪（`.gitignore` 忽略除 `.gdignore`/`README_live2d_C.md` 外全部，本机 364MB 保留，历史对象不删）。登记表与理由：`tools/reports/canon_chars.md`。
   - 回退：`git revert 9fd9b95 c4a2966 b4251bd c8bfd5b 3e60d6c`；白芷素材回退删除 `art/live2d_parts/baizhi_*`、`art/live2d_src/baizhi_*`、`art/live2d_src/base/baizhi_*`。
 - 上一版 **v6.2 任务单第 1 步核对版**（2026-12-21，按《给DS_合欢宗下一步任务单》执行第 1 步 P0 并停手）：
   - **两处本地补丁缺失、按任务单描述重建**：`启动游戏.cmd`（HEAD 版把换行写成了字面 `/r/n` 导致第二行起全断；重建为 GBK + CRLF、单反斜杠路径、支持 `GODOT_EXE` 环境变量覆盖；干跑验证输出 `WOULD_START D:/tools/godot/Godot_v4.8-stable_win64.exe --path ...`）；`README_使用说明.txt` 第 314 行 `CFG 5.0`→`CFG 5.2`（与 `tools/gen_pose_art.py` 默认 `cfg=5.2` 一致）。

@@ -27,3 +27,9 @@ tools/_normalized_out/
 # Python 字节码缓存
 __pycache__/
 *.pyc
+
+# Live2D 路线 C 离线源工程（PSD/2048 底图/分层，约 364MB，本机保留不入库；
+# 可用 tools/live2d_c/step1-4 --char <id> 重建；只保留说明与 .gdignore）
+art/live2d_src/*
+!art/live2d_src/.gdignore
+!art/live2d_src/README_live2d_C.md
