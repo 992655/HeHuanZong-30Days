@@ -23,3 +23,7 @@ tools/_l2d_probe/
 
 # 画布归一化暂存输出（人工拍板前不入库）
 tools/_normalized_out/
+
+# Python 字节码缓存
+__pycache__/
+*.pyc
