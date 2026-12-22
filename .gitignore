@@ -33,3 +33,6 @@ __pycache__/
 art/live2d_src/*
 !art/live2d_src/.gdignore
 !art/live2d_src/README_live2d_C.md
+
+# 第三方案例逆向临时产物（内存转储/骨架 JSON/工具，约 450MB，不入库）
+tools/_tbn/

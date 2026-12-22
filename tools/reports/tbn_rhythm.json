@@ -1,0 +1,217 @@
+{
+ "source": "《不双修就去世 / To Be or Not to Be》运行内存转储 -> spine-csharp 3.8 解析",
+ "skeletons": {
+  "NEGLZC (sk_25f40010/3987a010)": {
+   "bones": 169,
+   "slots": 98,
+   "size": [
+    3314,
+    2411
+   ],
+   "anims": {
+    "NEGLZC_DaiJi_Loop": 12.83,
+    "NEGLZC_QianXi_Loop": 11.67,
+    "NEGLZC_ChaRu_Loop": 6.33,
+    "NEGLZC_JiaSu_Loop": 4.5,
+    "NEGLZC_GaoChao_Once": 8.0,
+    "NEGLZC_WanBi_Loop": 8.0
+   }
+  },
+  "XSMXE (sk_25e40010)": {
+   "bones": 268,
+   "slots": 226,
+   "size": [
+    5791,
+    4145
+   ],
+   "anims": {
+    "XSMXE_DaiJi_Loop": 6.0,
+    "XSMXE_GaoChao_Once": 6.0,
+    "XSMXE_HuiWei_Loop": 6.0,
+    "XSMXE_JiaoHe1_Loop": 1.17,
+    "XSMXE_JiaoHe2_Loop": 0.5,
+    "XSMXE_ShenZhiShou_Loop": 4.0,
+    "XSMXE_TuoYi_Loop": 6.0
+   }
+  },
+  "NEGLXE (sk_27f40010)": {
+   "bones": 279,
+   "slots": 260,
+   "size": [
+    3748,
+    3083
+   ],
+   "anims": {
+    "NEGLXE_DaiJi_Loop": 4.0,
+    "NEGLXE_GaoChao_Loop": 3.0,
+    "NEGLXE_KuoJiao_Loop": 4.0,
+    "NEGLXE_KuoJiao_Loop2": 4.0,
+    "NEGLXE_RuJiao_Loop": 4.0,
+    "NEGLXE_SheJing_Once": 8.47,
+    "NEGLXE_YeTi_Loop": 4.0
+   }
+  }
+ },
+ "rhythm_negcz": {
+  "NEGLZC_DaiJi_Loop": {
+   "duration": 12.83,
+   "period": 0.25,
+   "freq_per_min": 240.0,
+   "amp_px": 81.8,
+   "amp_pct_h": 3.4,
+   "autocorr": 0.8,
+   "wave16": [
+    -0.2,
+    -0.0,
+    0.1,
+    0.3,
+    0.2,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.1,
+    -0.0,
+    -0.2,
+    -0.4,
+    -0.6,
+    -0.5,
+    0
+   ]
+  },
+  "NEGLZC_QianXi_Loop": {
+   "duration": 11.67,
+   "period": 0.25,
+   "freq_per_min": 240.0,
+   "amp_px": 81.8,
+   "amp_pct_h": 3.4,
+   "autocorr": 0.7,
+   "wave16": [
+    0.4,
+    0.4,
+    0.5,
+    0.5,
+    0.3,
+    0.2,
+    0.0,
+    -0.1,
+    -0.3,
+    -0.3,
+    -0.5,
+    -0.4,
+    -0.4,
+    -0.3,
+    -0.1,
+    0
+   ]
+  },
+  "NEGLZC_ChaRu_Loop": {
+   "duration": 6.33,
+   "period": 1.05,
+   "freq_per_min": 57.1,
+   "amp_px": 78.2,
+   "amp_pct_h": 3.2,
+   "autocorr": 0.81,
+   "wave16": [
+    0.9,
+    -3.8,
+    -9.9,
+    -17.0,
+    -25.1,
+    -32.7,
+    -29.2,
+    -12.7,
+    9.6,
+    25.7,
+    26.8,
+    22.4,
+    18.0,
+    13.6,
+    9.3,
+    5.4
+   ]
+  },
+  "NEGLZC_JiaSu_Loop": {
+   "duration": 4.5,
+   "period": 0.533,
+   "freq_per_min": 112.5,
+   "amp_px": 78.2,
+   "amp_pct_h": 3.2,
+   "autocorr": 0.52,
+   "wave16": [
+    7.3,
+    14.6,
+    16.0,
+    14.0,
+    9.3,
+    4.3,
+    0.3,
+    -0.4,
+    -1.5,
+    -4.2,
+    -10.4,
+    -10.8,
+    -15.2,
+    -17.4,
+    -12.5,
+    -1.4
+   ]
+  },
+  "NEGLZC_GaoChao_Once": {
+   "duration": 8,
+   "period": 1.017,
+   "freq_per_min": 59.0,
+   "amp_px": 130.5,
+   "amp_pct_h": 5.4,
+   "autocorr": 0.39,
+   "wave16": [
+    18.7,
+    8.2,
+    -2.5,
+    -1.0,
+    1.6,
+    9.0,
+    3.9,
+    -5.1,
+    -14.6,
+    -24.4,
+    -28.9,
+    -17.7,
+    -1.8,
+    15.0,
+    21.6,
+    24.9
+   ]
+  },
+  "NEGLZC_WanBi_Loop": {
+   "duration": 8,
+   "period": 0.25,
+   "freq_per_min": 240.0,
+   "amp_px": 24.2,
+   "amp_pct_h": 1.0,
+   "autocorr": 0.88,
+   "wave16": [
+    -0.0,
+    -0.0,
+    -0.0,
+    -0.0,
+    -0.0,
+    -0.0,
+    -0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    -0.0,
+    0
+   ]
+  }
+ },
+ "notes": {
+  "wave16": "CJYZ_pigu 的 Y 位移按相位折叠成 16 格，单位=px（骨架身高 2411px）；amp_pct_h=幅度占身高百分比",
+  "caveat": "DaiJi/QianXi/WanBi 为多段叙事动画，自相关在 0.25s 下限处截断，不代表 0.25s 周期；ChaRu/JiaSu 的周期可靠"
+ }
+}
