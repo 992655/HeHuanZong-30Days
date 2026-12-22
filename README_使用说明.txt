@@ -1024,3 +1024,17 @@ README_使用说明.txt               本文件
 · 未做（第五批，后续开发）：白芷/沧澜 12 层部件+blink 铺开、小满简易眨眼、ComfyUI audit_png_params.py / normalize_char_canvas.py；
   暂缓项（图标/export_presets/LICENSE、_process 轮询重构、main.gd 二次拆分、Live2D 插件/VRM）未动；art/live2d_src 未瘦身。
 · 回退：按批次 git revert 5acab95 / e3cf5c7 / f23cf35 / c60fca8（3942a64 仅清 pyc）。
+
+二十九、v6.4 第五批任务单 ①–④（2026-12-22，对应《明日任务单_第五批开发.md》）
+· ① smoke 存档修复（9fd9b95）：tests/smoke_main.gd 在 _initialize 第一行 _backup_auto_save() 把真实 save_auto.json/.bak/.tmp 读成字节存内存；结束后 _restore_auto_save()（原本不存在则删残留，存在则逐字节写回）+ _finalize() 兜底，均可重入。新增 [0] 3 项逐字节断言。哨兵 __SMOKE_SENTINEL__ 三件套（161/22/22 字节）连跑两遍均 PASS 且 sha256 不变；无档环境跑完目录无残留。smoke 70→79 PASS（含 ④ 的双角色项）。
+· ② PNG 元数据审计（c4a2966）：新增 tools/audit_png_params.py（纯标准库解析 PNG chunk 的 tEXt/zTXt/iTXt；兼容 ComfyUI API prompt 与 UI workflow；合成 PNG 自测 5 例）。扫 art/char + art/pose 共 39 张 → 通过 18、离群 3（baizhi/canglan/linshuang 三张 *_prelude.png CFG 5.2）、无元数据 18（art/char 全部，只有 IHDR/IDAT/IEND）。基线按实测多数值：NoobAI-XL* / euler_ancestral + normal / 30 步 / CFG 5.0 / 896×1344；VAE 随 ckpt 内置；seed 12346×18、12350×1（linshuang_prelude）、12372×2（canglan_prelude、canglan_standing）。报告 tools/reports/png_audit.md + .csv 入库。本步只审计不改图。
+· ③ 画布归一化（b4251bd；c8bfd5b .gitignore 补 tools/_normalized_out/、__pycache__/、*.pyc）：新增 tools/normalize_char_canvas.py（需 Pillow/numpy → D:/ComfyUI/venv/Scripts/python.exe）。源 art/cut/char/*_fg.png（art/char/*.png 是带圆角 alpha 遮罩的整幅插画，不能按人物裁，不参与）。默认 --dry-run 只量 bbox/缩放比/脚底偏移并写 tools/reports/canvas_norm_dryrun.md；--out 写暂存 tools/_normalized_out/（18 张 PNG + comparison_sheet.jpg 对照拼图 + canvas_norm_report.md）；无 --inplace，--out 指向 art/ 内目录直接拒绝。参数：画布 864×1184 / 目标身高 1100 px / 脚底距底边 24 px（基线 y=1160）/ alpha>8 / 左右至少留白 8。实测归一后 18 张身高全 1100、底距全 24、中心 431.5~432.5。待帅柯拍板：参数是否接受、是否替换 fg（连带 art/char、art/live2d_src、art/live2d_parts 共用坐标，换后需重测/重跑）。
+· ④ 白芷 13 层部件接入（3e60d6c）：
+  - 管线：tools/live2d_c/step1_upscale / step2_build_layers / step3_pack / step4_parts 全部支持 --char <id>（默认 linshuang，行为不变）；新 tools/live2d_c/chars.py 集中管理每角色 layers / dilate / sam_parts / brow_reg / mouth_reg(/mouth_rule) / und_override；覆盖项为 None = 该衣装该部件空掩码占位。
+  - 白芷编号：01_body 02_hair_back 03_face 04_brow_L 05_brow_R 06_eye_L 07_eye_R 08_mouth 09_ear_L 10_ear_R 11_hair_front 12_hand_L 13_hand_R（无剑；狐耳两层；und1–3 的 hair_addL/R 与 hair_back 因 SAM 会把白衣/红袍圈进 → 置空；und1–3 睁眼更圆 → 眼框收紧 [344,303,400,337] / [438,286,490,314]）。
+  - 产物：art/live2d_src/base/baizhi_{0..3}_2048.png；art/live2d_src/baizhi_{0..3}/（layers 13 + PSD 34~38MB + 预览/联系表）；art/live2d_parts/baizhi_{0..3}/（1024×1403 ×13 + .import，共 52 张）。
+  - 代码：scripts/live2d_model.gd 改为 RIGS 逐角色表（layers 绘制顺序 + pivots）+ _build_rig() 动态建骨骼树（同实例换角色自动重建）+ supports() 按 RIGS 登记且四档全部层文件 ResourceLoader.exists（缺任一 → false 回退 Char2D 网格 shader）；狐耳随头骨（无独立弹簧）；char2d.gd 注释同步。
+  - 测试：run_tests [11] 部件断言 48→100（凌霜 48 + 白芷 52）→ 130 PASS / 0 FAIL；smoke [3] 改凌霜 + 白芷双角色循环（层数 12/13、四档换装、白芷专属层与无 02_sword、切回凌霜重建、Char2D(linshuang/baizhi) 启用 Live2D）→ 79 PASS / 0 FAIL；--headless --import 0 ERROR。
+  - 预览：预览/白芷Live2D/1_白芷vs凌霜_并排动作.mp4（并排 25fps 276 帧：待机+自动眨眼→转头→点击回弹×2→四套换装）、1_白芷vs凌霜_并排动作.gif、2_白芷_表情对照.jpg、3_白芷_四套衣装.jpg、4_白芷_转头特写.jpg。
+· 未做：沧澜复制部件、小满简易眨眼、归一化替换源图（待拍板）；暂缓项（图标/export_presets/LICENSE、_process 轮询重构、main.gd 再拆、Live2D 插件/VRM、art/live2d_src 瘦身）未动。
+· 回退：git revert 9fd9b95 c4a2966 b4251bd c8bfd5b 3e60d6c；白芷素材回退删 art/live2d_parts/baizhi_*、art/live2d_src/baizhi_*、art/live2d_src/base/baizhi_*。

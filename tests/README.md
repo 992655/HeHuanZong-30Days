@@ -26,7 +26,7 @@ Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/run
 | 12 | 事件显式 bg：NIGHT_MAIN 10 + NIGHT_POOL 6 + EXPLORE 4 每条合法；经 flow._present_event 改名不改背景 | 第三批 3.3 |
 | 13 | 体位 id 单一真源：dual_play POSES ↔ 3 角色×6 体位差分 / prelude；Python 工具用 load_pose_ids | 第三批 3.4 |
 
-## 第二批：新模块冒烟 `tests/smoke_main.gd`（独立 70 项）
+## 第二批：新模块冒烟 `tests/smoke_main.gd`（独立 79 项）
 
 ```bat
 Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/smoke_main.gd
@@ -37,12 +37,13 @@ Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/smo
 |---|---|---|
 | 1 | 脚本全量解析 | `scripts/` 下全部 `.gd` 逐个 `load()`（20 个）+ `l2d_preview.gd` / `run_tests.gd` + shader 文件存在与 `load()` |
 | 2 | 主场景冒烟 + 旧档兼容 | 先写一份 v4.5 格式旧档（含缺失属性键 / 越界 99 / 未登记 `ghost` id / 非法 focus）到 `user://save_auto.json`，再实例化 `res://main.tscn` 等 8 帧：断言读档兜底正确、`ui/portrait_2d/portrait_bg/lbl_day/lbl_ap/lbl_mystery` 与 6 个行动按钮齐全、`flow/screens/char_view/pet/audio` 已装配；结束/兜底时从跑前快照还原真实自动存档（见表格第 5 行） |
-| 3 | Live2D 路径 | `supports(linshuang)==true`、其余 false；`set_look(linshuang, idle, 0..3)` 返回 true 且 12 层部件 + 垫底整图贴图非空；`set_look(baizhi)` 返回 false 且停用；4 个非凌霜角色走 `Char2D` 网格路径纹理/分层图可加载；`Char2D(linshuang)` 启用 Live2D |
+| 3 | Live2D 路径（v6.4 双角色） | `supports(linshuang)` / `supports(baizhi)` 为 true，`xiaoman/canglan/youji/ghost` 为 false；同一实例依次 `set_look(linshuang)`（12 层）与 `set_look(baizhi)`（13 层）全部部件 + 垫底整图非空、四档换装返回 true；白芷层表有 `09_ear_L/10_ear_R` 无 `02_sword`；切回凌霜重建为 12 层；`set_look(xiaoman)` 返回 false 且停用；`Char2D` 网格路径仅 `xiaoman/canglan/youji`，`Char2D(linshuang/baizhi)` 启用 Live2D |
 | 4 | AudioDirector | 6 个音频常量路径 `ResourceLoader.exists` 全真；`setup` 后 `_streams` 6 条全载入 |
 | 5 | 自动存档备份/还原（[0] 节，3 项） | 跑前把真实 `save_auto.json` / `.bak` / `.tmp` 读入内存；`_initialize` 结尾与 `_finalize` 兜底都调用 `_restore_auto_save()`（幂等，原本不存在的后缀删除残留）；逐字节对照跑前快照 |
 
 变异自测（2026-12-21）：临时把 `live2d_model.gd` 的 `supports()` 改成只认 `nobody` → smoke 退出码 1、报
 `supports(linshuang)==true` 等 15 项 FAIL；改回后 65 PASS / 0 FAIL（未提交坏状态）。
+v6.4（2026-12-22）：Live2D 节改为凌霜 / 白芷双角色循环（+9 项，70→79 PASS）；`run_tests.gd` [11] 部件断言 48→100（凌霜 48 + 白芷 52，仍 130 项）。
 哨兵验收（2026-12-22）：预置带 `__SMOKE_SENTINEL__` 的 `save_auto.json`（161B）/ `.bak`（22B）/ `.tmp`（22B）→ 连跑两次 smoke，均 PASS 70 / FAIL 0，三文件 sha256 前 16 位 3eb18bc073e5f2e3 / 660ca7f116f4b0d2 / 6e6ba18300b76690 与跑前一致（幂等）。
 第三批追加：旧档读入后 `_open_char_view_for("ghost")` 回退凌霜、`_open_char_view_for("baizhi")` 标题/副标题刷新（+2 项 → 67 项）。
 畸形存档幽灵 id（aff/undress/dual_done/visited_today/visit_count 混入 `ghost`）的读档过滤与查表默认值断言在 `run_tests.gd` 第 [2] 节。
