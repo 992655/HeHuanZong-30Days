@@ -20,3 +20,6 @@ scripts.bak-before-*
 # 临时 GUI 探针 / 截图输出
 tools/_probe/
 tools/_l2d_probe/
+
+# 画布归一化暂存输出（人工拍板前不入库）
+tools/_normalized_out/
