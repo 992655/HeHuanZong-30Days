@@ -1051,3 +1051,14 @@ README_使用说明.txt               本文件
   - A4 每角色 canon = 正装 <id>_0（linshuang/baizhi/canglan/xiaoman/youji）；登记表与规则见 tools/reports/canon_chars.md。
   - A5 art/live2d_src/ 停止跟踪：.gitignore 加 art/live2d_src/* 并保留 .gdignore + README_live2d_C.md；git rm -r --cached 212 个 PSD/底图/分层文件，
     本机 364MB 保留不动；历史对象不删；以后需要 2048 底图时按 README_live2d_C.md 用 tools/live2d_c/step1-4 --char 重建。
+
+三十一、双修舞台节奏改造（2026-12-22）
+· 来源：《不双修就去世》Spine 骨架实测（tools/reports/tbn_spine_teardown.md）：
+  抽送基准 51~77 次/分、加速档同幅提快到 90~112 次/分、高潮档 120~136 次/分且幅度约 ×1.6。
+· scripts/dual_play.gd：
+  - PUMP_LEVELS 的 bpm 倍率：慢 0.82 / 稳 1.00 / 快 1.35 / 狂 1.85（原 1.18 / 1.42）
+  - POSES 的 bpm（周期=120/bpm）：standing 114、lap 120、cowgirl 128、side 108、doggy 136、missionary 124
+    （原 72/86/104/92/120/110，折合抽送 36~60 次/分 → 现在 54~68 次/分）
+  - push 波形：(1-cos)/2 换成 16 点 PUSH_WAVE，值取自 ChaRu_Loop 骨盆 Y 曲线（慢回、快顶、缓落）
+  - rhythm>0.9（狂档）时 lift 的幅度倍率 1.25 → 1.6（对应高潮段实测 +68%）
+· 验证：tests/run_tests.cmd 仍 130 PASS / FAIL 0。

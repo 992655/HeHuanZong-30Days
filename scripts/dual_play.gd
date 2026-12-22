@@ -25,24 +25,39 @@ const PUMP_LEVELS := [
 	{"name": "停", "rhythm": 0.0, "bpm": 0.0, "moan_db": -60.0, "add": 0.0},
 	{"name": "慢", "rhythm": 0.42, "bpm": 0.82, "moan_db": -7.0, "add": 0.28},
 	{"name": "稳", "rhythm": 0.68, "bpm": 1.00, "moan_db": -3.5, "add": 0.45},
-	{"name": "快", "rhythm": 0.88, "bpm": 1.18, "moan_db": -1.5, "add": 0.68},
-	{"name": "狂", "rhythm": 1.00, "bpm": 1.42, "moan_db": 0.0, "add": 0.95},
+	{"name": "快", "rhythm": 0.88, "bpm": 1.35, "moan_db": -1.5, "add": 0.68},
+	{"name": "狂", "rhythm": 1.00, "bpm": 1.85, "moan_db": 0.0, "add": 0.95},
 ]
+
+# 抽送波形：取自《不双修就去世》ChaRu_Loop 骨盆 Y 曲线按相位折叠的 16 格（0=回退最低，1=顶到最高）
+# 形态为「慢回、快顶、缓落」的非对称波形，替换原先对称的 (1-cos)/2
+const PUSH_WAVE := [
+	0.565, 0.486, 0.383, 0.264, 0.128, 0.0, 0.059, 0.336,
+	0.711, 0.982, 1.0, 0.926, 0.852, 0.778, 0.706, 0.640,
+]
+
+static func _push_wave(ph: float) -> float:
+	var x: float = fposmod(ph, 1.0) * float(PUSH_WAVE.size())
+	var i: int = int(x)
+	var f: float = x - float(i)
+	var a: float = float(PUSH_WAVE[i % PUSH_WAVE.size()])
+	var b: float = float(PUSH_WAVE[(i + 1) % PUSH_WAVE.size()])
+	return lerpf(a, b, f)
 
 # 体位：POV 差分图（art/pose/<id>_<pose>.png）按同一套节拍缩放/轻摆；没有差分图时退回立绘取景
 const POSES := [
 	{"id": "standing", "name": "站立相拥", "desc": "站在窗前，她背靠着你，你从身后搂住她的腰，抵着她一点点磨",
-		"zoom": 1.00, "cx": 0.50, "cy": 0.42, "rot": 0.00, "flip": false, "amp": 4.0, "bpm": 72.0},
+		"zoom": 1.00, "cx": 0.50, "cy": 0.42, "rot": 0.00, "flip": false, "amp": 4.0, "bpm": 114.0},
 	{"id": "lap", "name": "怀抱坐姿", "desc": "把她抱坐在腿上，面对面慢慢往下沉，腿根贴得没有一丝缝",
-		"zoom": 1.14, "cx": 0.50, "cy": 0.40, "rot": 0.00, "flip": false, "amp": 6.0, "bpm": 86.0},
+		"zoom": 1.14, "cx": 0.50, "cy": 0.40, "rot": 0.00, "flip": false, "amp": 6.0, "bpm": 120.0},
 	{"id": "cowgirl", "name": "跨坐骑乘", "desc": "她跨坐在你身上，自己扭着腰往下坐，越坐越深，乳尖在你眼前晃",
-		"zoom": 1.30, "cx": 0.50, "cy": 0.38, "rot": 0.00, "flip": false, "amp": 10.0, "bpm": 104.0},
+		"zoom": 1.30, "cx": 0.50, "cy": 0.38, "rot": 0.00, "flip": false, "amp": 10.0, "bpm": 128.0},
 	{"id": "side", "name": "侧卧缠绵", "desc": "侧躺着，你从背后环住她，抬起她一条腿从侧后慢慢送进去",
-		"zoom": 1.24, "cx": 0.50, "cy": 0.46, "rot": -0.15, "flip": false, "amp": 7.0, "bpm": 92.0},
+		"zoom": 1.24, "cx": 0.50, "cy": 0.46, "rot": -0.15, "flip": false, "amp": 7.0, "bpm": 108.0},
 	{"id": "doggy", "name": "俯身背入", "desc": "她低着头趴在床沿，腰塌下去、臀抬起来，你扶着她的腰从后面整根没入",
-		"zoom": 1.34, "cx": 0.50, "cy": 0.50, "rot": 0.05, "flip": true, "amp": 11.0, "bpm": 120.0},
+		"zoom": 1.34, "cx": 0.50, "cy": 0.50, "rot": 0.05, "flip": true, "amp": 11.0, "bpm": 136.0},
 	{"id": "missionary", "name": "仰卧抬腿", "desc": "她仰躺着，腿被架到你肩上，整个人被压到最深的地方",
-		"zoom": 1.28, "cx": 0.50, "cy": 0.55, "rot": 0.11, "flip": false, "amp": 9.0, "bpm": 110.0},
+		"zoom": 1.28, "cx": 0.50, "cy": 0.55, "rot": 0.11, "flip": false, "amp": 9.0, "bpm": 124.0},
 ]
 
 const ACTIONS := [
@@ -487,11 +502,10 @@ func _update_pose_transform() -> void:
 	var cx: float = float(p["cx"])
 	var cy: float = float(p["cy"])
 	var flip: float = -1.0 if bool(p["flip"]) else 1.0
-	var phase: float = t * PI * float(p["bpm"]) / 60.0
-	var push: float = (1.0 - cos(phase)) * 0.5
+	var push: float = _push_wave(t * float(p["bpm"]) / 120.0)   # 一个抽送周期 = 2 拍（bpm/120 Hz）
 	var pv: Vector2 = Vector2(cx * STAGE_W, cy * STAGE_H)
 	var shake_x: float = sin(t * 47.0) * 2.8 * rhythm + sin(t * 63.0) * 4.0 * _shake
-	var lift: float = -push * float(p["amp"]) * (0.35 + 0.65 * rhythm) * (1.25 if rhythm > 0.9 else 1.0)
+	var lift: float = -push * float(p["amp"]) * (0.35 + 0.65 * rhythm) * (1.6 if rhythm > 0.9 else 1.0)
 	# 背景层轻微视差 / 呼吸，人物层动得更多
 	if char_bg != null and char_bg.visible:
 		var bsc: float = 1.05 + 0.012 * sin(t * 0.8)
