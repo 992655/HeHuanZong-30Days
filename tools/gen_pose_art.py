@@ -95,7 +95,7 @@ PRELUDE = ("pov, standing, facing viewer, close hug, arms around viewer's neck, 
 PRELUDE_SEEDS = {"linshuang": 12350, "baizhi": 12346, "canglan": 12372}
 
 
-def build_prelude(cid, seed, steps=30, cfg=5.2):
+def build_prelude(cid, seed, steps=30, cfg=5.0):
     c = CHARS[cid]
     tags = c.get("tags_standing", c["tags"]) if cid == "canglan" else c["tags"]
     neg = NEG_BASE + c.get("neg_standing", c["neg"]) + ", 2girls, multiple girls, yuri, another girl, second woman"
@@ -110,7 +110,7 @@ def build_prelude(cid, seed, steps=30, cfg=5.2):
 SEEDS = {("canglan", "standing"): 12372}
 
 
-def build(cid, pose, seed, steps=30, cfg=5.2):
+def build(cid, pose, seed, steps=30, cfg=5.0):
     c = CHARS[cid]
     if pose == "standing":
         if cid == "baizhi":

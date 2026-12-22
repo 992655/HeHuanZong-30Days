@@ -311,7 +311,7 @@ README_使用说明.txt               本文件
        VAEEncode→KSampler denoise 0.30/0.40/0.50 完全可用（正常出图、无噪点）。
        但跨体位重绘需要 denoise≥0.6，脸照样变 → 对“同人跨 6 体位”没帮助，没用。
 
-生成参数：NoobAI-XL-v1.0，896×1344，30 步，CFG 5.2，euler_ancestral + normal，约 15 秒/张；
+生成参数：NoobAI-XL-v1.0，896×1344，30 步，CFG 5.0，euler_ancestral + normal，约 15 秒/张；
   ComfyUI 启动：cd /d D:\ComfyUI && venv\Scripts\python.exe main.py --listen 127.0.0.1 --port 8188 --disable-dynamic-vram
   （纯文生图不依赖 VAE/动态显存开关；本机实测加 --disable-dynamic-vram 稳）。
   出图后：D:\tools\godot\Godot_v4.8-stable_win64_console.exe --headless --path E:\Games\HeHuanZong --import
@@ -445,7 +445,7 @@ README_使用说明.txt               本文件
     remaster_voice.py：ffmpeg 走 FFMPEG 环境变量 → PATH → 旧路径，自动建目标目录，
     失败删 .tmp.wav；跳过孤立的 v1 enter_1.wav；gen_voice_qwen.py TRANS 查表不再吞掉 def_suf。
     build_dual_tts.py 是 v1 生成器：不带 --force 直接退出，防止覆盖 v2 dual_lines.gd。
-    gen_pose_art.py：默认 cfg 5.2，参数校验，raise_for_status，with 写文件，重跑前旧图留 .bak。
+    gen_pose_art.py：默认 cfg 5.0（v6.4 由 5.2 对齐回基线 5.0），参数校验，raise_for_status，with 写文件，重跑前旧图留 .bak。
     cutout_chars.py：LaMa 整批只加载一次；do_post/inpaint 缺缓存先判并跳过；inpaint 轮询遇网络
     抖动重试；make_sheet 空分组保护；内嵌 JSON 转义 </；open 改 with。
   · 启动游戏.cmd 用 GBK + 单反斜杠路径并提示缺 Godot 时改路径；本机路径写成可改的 GODOT 变量。
@@ -1038,3 +1038,11 @@ README_使用说明.txt               本文件
   - 预览：预览/白芷Live2D/1_白芷vs凌霜_并排动作.mp4（并排 25fps 276 帧：待机+自动眨眼→转头→点击回弹×2→四套换装）、1_白芷vs凌霜_并排动作.gif、2_白芷_表情对照.jpg、3_白芷_四套衣装.jpg、4_白芷_转头特写.jpg。
 · 未做：沧澜复制部件、小满简易眨眼、归一化替换源图（待拍板）；暂缓项（图标/export_presets/LICENSE、_process 轮询重构、main.gd 再拆、Live2D 插件/VRM、art/live2d_src 瘦身）未动。
 · 回退：git revert 9fd9b95 c4a2966 b4251bd c8bfd5b 3e60d6c；白芷素材回退删 art/live2d_parts/baizhi_*、art/live2d_src/baizhi_*、art/live2d_src/base/baizhi_*。
+
+三十、v6.4 后待办清理（对应《合欢宗_未完成项全清单.md》，2026-12-22）
+· A3：归一化对照拼图副本入库 `预览/画布归一化_对照拼图.jpg`（1.6MB；源 tools/_normalized_out/comparison_sheet.jpg，该目录仍 gitignore）。
+· C5：tools/gen_pose_art.py 的 build()/build_prelude() 默认 cfg 5.2 → 5.0，与 tools/audit_png_params.py 基线和 18/21 张现存 pose 图一致；
+  文档两处（生成参数段、工具说明段）同步改 5.0；v6.2 历史段原写“第 314 行 CFG 5.0→5.2”属当时状态，已被本节覆盖。
+  现有 baizhi/canglan/linshuang 三张 *_prelude.png 仍是 5.2（历史图不重画），审计继续标离群；若重出 prelude 会按 5.0 写入并在下次审计变通过。
+· E9：README v6.1 历史段“仍待办：dual_play 体位平行数组合并…”加注：其中体位数组合并、事件 bg、直下标收口、工具链缓存防御已在 v6.3 完成；export_presets/图标/LICENSE 仍暂缓。
+· 未动（等帅柯拍板）：A1/A2 归一化是否替换 fg（建议不替换，只留档）、A4 每角色 canon 定版图登记、A5/D5 art/live2d_src 移出跟踪或 LFS；B 系列沧澜/小满/幽姬、D 发布项、E7/E8 等其余 E 类。
