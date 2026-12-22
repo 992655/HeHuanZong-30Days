@@ -85,6 +85,7 @@ func _ready() -> void:
 	screens = Screens.new()
 	screens.host = self
 	_build_ui()
+	_build_post_fx()
 	_init_cg_view()
 	_init_char_view()
 	_init_pet_view()
@@ -103,6 +104,29 @@ func _ready() -> void:
 # ============================================================ 主界面
 func _build_ui() -> void:
 	MainUI.build(self)
+
+
+# ============================================================ 全屏后处理（质感包 v6.5）
+var post_fx_rect: ColorRect = null
+
+
+func _build_post_fx() -> void:
+	# CanvasLayer 50：盖在 bg/ui 之上，对所有内容（人物 / 舞台 / 弹窗）统一做柔光、调色、暗角、颗粒
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	layer.name = "PostFX"
+	add_child(layer)
+	var rect := ColorRect.new()
+	rect.name = "PostFXRect"
+	rect.position = Vector2.ZERO
+	rect.size = Vector2(UI.W, UI.H)
+	rect.color = Color(1, 1, 1, 1)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://scripts/shaders/post_fx.gdshader")
+	rect.material = mat
+	layer.add_child(rect)
+	post_fx_rect = rect
 
 
 func _stat_name(k: String) -> String:

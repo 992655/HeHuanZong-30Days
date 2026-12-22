@@ -43,6 +43,7 @@ const VH := 1184
 const PARTS_DIR_FMT := "res://art/live2d_parts/%s_%d/%s.png"
 const FG_FMT := "res://art/cut/char/%s_%d_fg.png"
 const SHADER_FX := "res://scripts/shaders/l2d_fx.gdshader"
+const SHADER_GRADE := "res://scripts/shaders/l2d_grade.gdshader"
 
 ## 逐角色骨骼配置（v6.4）：
 ##   layers：按绘制顺序（底→顶）列 [层文件名, 部件种类]；种类决定挂哪根骨骼、用哪个 pivot
@@ -231,6 +232,7 @@ var rects: Dictionary = {}
 var under_rect: TextureRect = null
 var fx_rect: TextureRect = null
 var fx_mat: ShaderMaterial = null
+var grade_mat: ShaderMaterial = null
 
 
 ## 该角色所有层名（按绘制顺序）；未登记角色返回 []。
@@ -370,6 +372,9 @@ func _build_rig(id: String) -> void:
 func _load_shaders() -> void:
 	if _shader_cache.is_empty():
 		_shader_cache["fx"] = load(SHADER_FX)
+		_shader_cache["grade"] = load(SHADER_GRADE)
+	grade_mat = ShaderMaterial.new()
+	grade_mat.shader = _shader_cache["grade"]
 	fx_mat = ShaderMaterial.new()
 	fx_mat.shader = _shader_cache["fx"]
 	fx_mat.set_shader_parameter("u_shift", Vector2.ZERO)
@@ -396,6 +401,8 @@ func _layer(parent: Node, _name: String) -> TextureRect:
 	r.stretch_mode = TextureRect.STRETCH_SCALE
 	r.texture = _dummy_tex
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if grade_mat != null:
+		r.material = grade_mat
 	parent.add_child(r)
 	return r
 

@@ -193,6 +193,7 @@ var _layer_tex: Dictionary = {}
 var stage: Control = null
 var panel: Panel = null
 var heat_rect: ColorRect = null
+var heat_mat: ShaderMaterial = null
 var _pose_tex: Dictionary = {}
 var fx: FxLayer = null
 var voice: AudioStreamPlayer = null
@@ -287,8 +288,11 @@ func _build() -> void:
 	heat_rect = ColorRect.new()
 	heat_rect.position = Vector2.ZERO
 	heat_rect.size = Vector2(STAGE_W, STAGE_H)
-	heat_rect.color = Color(1.0, 0.30, 0.42, 0.0)
+	heat_rect.color = Color(1.0, 1.0, 1.0, 1.0)
 	heat_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heat_mat = ShaderMaterial.new()
+	heat_mat.shader = load("res://scripts/shaders/stage_heat.gdshader")
+	heat_rect.material = heat_mat
 	stage.add_child(heat_rect)
 
 	# 左侧标题
@@ -467,8 +471,9 @@ func _process(delta: float) -> void:
 		elif moan_player != null and moan_player.playing:
 			talk = 0.55 + 0.35 * sin(t * 19.0 + 1.0)
 		portrait.set_talking(clampf(talk, 0.0, 1.0))
-	if heat_rect != null:
-		heat_rect.color.a = 0.015 + 0.085 * heat
+	if heat_mat != null:
+		heat_mat.set_shader_parameter("u_heat", heat)
+		heat_mat.set_shader_parameter("u_time", t)
 	# 全身参与的高潮与抽送震动
 	var amp: float = _shake * 5.0 + rhythm * 1.8
 	var ox: float = sin(t * 63.0) * amp
@@ -513,9 +518,9 @@ func _update_pose_transform() -> void:
 		char_bg.position = Vector2(STAGE_W * 0.5, STAGE_H * 0.5) - Vector2(STAGE_W * 0.5, STAGE_H * 0.5) * bsc + Vector2(sin(t * 0.6) * 2.0, cos(t * 0.45) * 1.5)
 	if pose_img != null and pose_img.visible:
 		# 差分图已是成图取景：只做轻量呼吸/顶动，不再叠加 POSES 的立绘回退取景
-		var pz: float = 1.01 + 0.045 * push * rhythm
+		var pz: float = 1.01 + 0.004 * sin(t * 0.85) + 0.045 * push * rhythm
 		pose_img.scale = Vector2(pz, pz)
-		pose_img.rotation = 0.010 * sin(t * 1.1) + 0.012 * sin(t * 8.6) * rhythm
+		pose_img.rotation = 0.010 * sin(t * 1.1) + 0.004 * sin(t * 0.63) + 0.012 * sin(t * 8.6) * rhythm
 		pose_img.position = Vector2(shake_x * 0.9, lift * 0.8)
 		if pose_bg != null and pose_bg.visible:
 			var bz: float = 1.005 + 0.022 * push * rhythm

@@ -48,23 +48,35 @@ class Bar extends Control:
 class BgLayer extends Control:
 	var W := 1152.0
 	var H := 720.0
+	var t := 0.0
+
+	func _ready() -> void:
+		set_process(true)
+
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
 
 	func _draw() -> void:
 		# 天空渐变（上深蓝 → 下暗紫）
 		var pts := PackedVector2Array([Vector2(0, 0), Vector2(W, 0), Vector2(W, H), Vector2(0, H)])
 		var cols := PackedColorArray([Color("#070b1c"), Color("#0b1030"), Color("#2a1436"), Color("#3a1a30")])
 		draw_polygon(pts, cols)
-		# 月亮
-		draw_circle(Vector2(W * 0.80, 118), 78.0, Color(1.0, 0.94, 0.78, 0.10))
+		# 月亮（v6.5：月晕呼吸）
+		draw_circle(Vector2(W * 0.80, 118), 78.0 + 5.0 * sin(t * 0.55), Color(1.0, 0.94, 0.78, 0.10 + 0.035 * sin(t * 0.55 + 0.6)))
 		draw_circle(Vector2(W * 0.80, 118), 54.0, Color(1.0, 0.95, 0.82, 0.85))
 		draw_circle(Vector2(W * 0.815, 108), 46.0, Color("#0b1030"))
-		# 星
+		# 星（v6.5：闪烁）
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 20261220
 		for i in range(90):
 			var p := Vector2(rng.randf() * W, rng.randf() * H * 0.55)
 			var r := rng.randf_range(0.6, 1.8)
-			draw_circle(p, r, Color(1, 1, 1, rng.randf_range(0.15, 0.6)))
+			var a0 := rng.randf_range(0.15, 0.6)
+			var ph := rng.randf() * TAU
+			var sp := rng.randf_range(0.6, 1.9)
+			a0 *= 0.62 + 0.38 * sin(t * sp + ph)
+			draw_circle(p, r, Color(1, 1, 1, maxf(a0, 0.05)))
 		# 远山剪影
 		for layer in range(3):
 			var base_y: float = H * (0.62 + layer * 0.08)
@@ -82,6 +94,21 @@ class BgLayer extends Control:
 			draw_colored_polygon(poly, c)
 		# 底部暗角
 		draw_rect(Rect2(0, H - 110, W, 110), Color(0, 0, 0, 0.25))
+		# v6.5 浮尘光点（暖色缓慢上升 + 闪烁，让静态背景有呼吸）
+		var rng2 := RandomNumberGenerator.new()
+		rng2.seed = 9917
+		for i in range(26):
+			var bx := rng2.randf() * W
+			var by := rng2.randf() * H
+			var sp2 := rng2.randf_range(4.0, 12.0)
+			var ph2 := rng2.randf() * TAU
+			var rr := rng2.randf_range(1.2, 2.8)
+			var yy := fposmod(by - t * sp2, H)
+			var xx := bx + sin(t * 0.5 + ph2) * 14.0
+			var fy := yy / H
+			var fade := smoothstep(0.0, 0.14, fy) * (1.0 - smoothstep(0.82, 1.0, fy))
+			var a := maxf(0.0, 0.30 + 0.30 * sin(t * 1.3 + ph2)) * fade
+			draw_circle(Vector2(xx, yy), rr, Color(1.0, 0.90, 0.72, a * 0.85))
 
 
 static func sb(bg: Color, border: Color, radius: int = 10, bw: int = 1) -> StyleBoxFlat:

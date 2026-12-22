@@ -1062,3 +1062,15 @@ README_使用说明.txt               本文件
   - push 波形：(1-cos)/2 换成 16 点 PUSH_WAVE，值取自 ChaRu_Loop 骨盆 Y 曲线（慢回、快顶、缓落）
   - rhythm>0.9（狂档）时 lift 的幅度倍率 1.25 → 1.6（对应高潮段实测 +68%）
 · 验证：tests/run_tests.cmd 仍 130 PASS / FAIL 0。
+
+三十二、质感包 v6.5（2026-12-22）
+· 全屏后处理：main.gd _build_post_fx() 建 CanvasLayer(50) + ColorRect 挂 scripts/shaders/post_fx.gdshader
+  （uniform 可调：u_bloom 0.20 / u_vignette 0.30 / u_grain 0.016 / u_sat 1.06 / u_contrast 1.04 / u_warm 0.022）。
+  整个画面（含 UI）统一获得亮部柔光、暖冷分色、暗角、胶片颗粒；不需要时把该 CanvasLayer 的 visible 设 false。
+· 角色打光：scripts/shaders/l2d_grade.gdshader 被 live2d_model.gd 的 grade_mat 应用到所有部件层；
+  char2d.gd SHADER_CODE 增加 fragment() 同款打光（左上暖光、右下冷影、顶部天光、对比/饱和 +3~7%）。
+· 双修舞台：heat_rect 改用 stage_heat.gdshader（u_heat 随快感 0..1、u_time 驱动呼吸脉冲；中心暖粉、四角冷紫压暗）。
+  pose_img 加待机呼吸（scale ±0.004、rotation ±0.004）。
+· 主界面背景：ui_kit.gd BgLayer 加 _process → 月晕呼吸 / 90 颗星闪烁 / 26 颗暖色浮尘上升。
+· 验收图：预览/质感包_v65/1_主界面_后处理.png、2_角色打光_凌霜白芷小满.png、3_舞台灯光叠层.png。
+· 回归：tests/run_tests.cmd 130 PASS / FAIL 0；tests/smoke_main.gd 79 PASS / FAIL 0。

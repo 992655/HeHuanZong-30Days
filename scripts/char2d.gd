@@ -59,6 +59,22 @@ void vertex() {
 	float hair = (1.0 - smoothstep(0.18, 0.34, UV.y)) * (1.0 - face);
 	VERTEX.x += 0.0035 * sin(tt * 0.9 - UV.y * 1.1 - 0.55) * hair * move * amp;
 }
+
+// v6.5 质感包：统一打光/调色（左上暖主光 ×1.06、右下冷影 ×0.94、顶部天光、对比/饱和 +3%~7%）
+void fragment() {
+	vec4 src = texture(TEXTURE, UV);
+	vec3 c = src.rgb;
+	vec2 d = UV - vec2(0.5, 0.45);
+	float t = clamp(0.5 + dot(d, vec2(-0.55, -0.83)) * 1.15, 0.0, 1.0);
+	c *= mix(0.94, 1.06, t);
+	c += vec3(0.050, 0.028, -0.004) * (t - 0.5) * 2.0;
+	c += vec3(-0.010, -0.006, 0.026) * (0.5 - t) * 1.2;
+	c += vec3(1.0, 0.95, 0.86) * smoothstep(0.42, 0.0, UV.y) * 0.055;
+	c = (c - 0.5) * 1.035 + 0.5;
+	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+	c = mix(vec3(l), c, 1.07);
+	COLOR = vec4(clamp(c, 0.0, 1.0) * COLOR.rgb, src.a * COLOR.a);
+}
 """
 
 ## 每角色幅度 / 频率系数（不要五人一刀切；凌霜走 Live2DModel 已自带整卡动作，这里主要给其余 4 人）
