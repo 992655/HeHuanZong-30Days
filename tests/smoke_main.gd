@@ -24,9 +24,12 @@ const AUDIO_PATHS := [
 	AudioDirector.SFX_SOFT, AudioDirector.SFX_HARD, AudioDirector.SFX_CLIMAX,
 ]
 
+const AUTO_SUFFIXES := ["", ".bak", ".tmp"]
 var passed := 0
 var failed := 0
 var fails: Array = []
+var _auto_backup: Dictionary = {}
+var _auto_backed_up := false
 
 
 func ok(cond: bool, name: String, detail: String = "") -> void:
@@ -41,16 +44,23 @@ func ok(cond: bool, name: String, detail: String = "") -> void:
 
 func _initialize() -> void:
 	print("=== 合欢宗新模块冒烟 ===")
+	_backup_auto_save()
 	_test_parse_all()
 	_clean_auto_save()
 	await _test_main_scene()
 	_test_live2d()
 	_test_audio_director()
-	_clean_auto_save()
+	_restore_auto_save()
+	_test_auto_save_restored()
 	print("=== 结果：PASS %d / FAIL %d ===" % [passed, failed])
 	for f in fails:
 		print("  - ", f)
 	quit(1 if failed > 0 else 0)
+
+
+func _finalize() -> void:
+	# 兜底：即使中途异常退出，也把本机真实自动存档还原（幂等）
+	_restore_auto_save()
 
 
 # ------------------------------------------------------------ 1. 脚本全量解析
@@ -90,9 +100,58 @@ func _test_parse_all() -> void:
 
 
 # ------------------------------------------------------------ 2. 主场景冒烟 + 旧档兼容
+func _auto_path(suffix) -> String:
+	return "user://save_auto.json" + str(suffix)
+
+
+## 跑测试前把本机真实自动存档（含 .bak/.tmp）整份读进内存，结束时逐字节还原。
+## 原本不存在的后缀记为 null，还原时删除测试残留。
+func _backup_auto_save() -> void:
+	if _auto_backed_up:
+		return
+	_auto_backed_up = true
+	_auto_backup.clear()
+	for suffix in AUTO_SUFFIXES:
+		var p: String = _auto_path(suffix)
+		if FileAccess.file_exists(p):
+			_auto_backup[suffix] = FileAccess.get_file_as_bytes(p)
+		else:
+			_auto_backup[suffix] = null
+
+
+## 幂等：可被 _initialize 结尾和 _finalize 多次调用。
+func _restore_auto_save() -> void:
+	if not _auto_backed_up:
+		return
+	for suffix in AUTO_SUFFIXES:
+		var p: String = _auto_path(suffix)
+		var orig = _auto_backup.get(suffix, null)
+		if orig == null:
+			if FileAccess.file_exists(p):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+		else:
+			var f := FileAccess.open(p, FileAccess.WRITE)
+			if f != null:
+				f.store_buffer(orig)
+				f.close()
+
+
+func _test_auto_save_restored() -> void:
+	print("[0] 自动存档跑后还原（逐字节对照跑前快照）")
+	for suffix in AUTO_SUFFIXES:
+		var p: String = _auto_path(suffix)
+		var orig = _auto_backup.get(suffix, null)
+		if orig == null:
+			ok(not FileAccess.file_exists(p), "save_auto.json%s 原本不存在且跑后无残留" % str(suffix))
+		else:
+			var now: PackedByteArray = FileAccess.get_file_as_bytes(p) if FileAccess.file_exists(p) else PackedByteArray()
+			ok(now == orig, "save_auto.json%s 与跑前逐字节一致（%d 字节）" % [str(suffix), (orig as PackedByteArray).size()],
+				"now=%d/%d" % [now.size(), (orig as PackedByteArray).size()])
+
+
 func _clean_auto_save() -> void:
-	for suffix in ["", ".bak", ".tmp"]:
-		var p: String = "user://save_auto.json" + str(suffix)
+	for suffix in AUTO_SUFFIXES:
+		var p: String = _auto_path(suffix)
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
