@@ -486,14 +486,71 @@ func _test_event_bg() -> void:
 		evs.append(["NIGHT_POOL:%d" % i, Data.NIGHT_POOL[i]])
 	for i in range(Data.EXPLORE.size()):
 		evs.append(["EXPLORE:%d" % i, Data.EXPLORE[i]])
-	ok(evs.size() == 20, "夜晚主线 10 + 夜话 6 + 探索 4 = 20 条", str(evs.size()))
+	ok(evs.size() == 60, "夜晚主线 10 + 夜话 26 + 探索 24 = 60 条", str(evs.size()))
 	var bad: Array = []
 	for it in evs:
 		var ev: Dictionary = it[1]
 		var bg: String = str(ev.get("bg", ""))
 		if not (bg in legal):
 			bad.append("%s(%s)" % [str(it[0]), bg])
-	ok(bad.is_empty(), "20 条事件全部带合法 bg", str(bad))
+	ok(bad.is_empty(), "60 条事件全部带合法 bg", str(bad))
+	# 结构完整性：标题/正文非空，池事件选项 ≥2、主线事件选项 ≥1，选项 text/result 非空，eff 键值合法
+	var bad2: Array = []
+	var stat_keys := ["gen", "shen", "wu", "shi", "fu"]
+	for it in evs:
+		var tag: String = str(it[0])
+		var ev2: Dictionary = it[1]
+		if str(ev2.get("title", "")).strip_edges() == "" or str(ev2.get("text", "")).strip_edges().length() < 20:
+			bad2.append(tag + ":title/text")
+		var opts2: Array = ev2.get("opts", [])
+		var min_opts: int = 1 if tag.begins_with("NIGHT_MAIN:") else 2
+		if opts2.size() < min_opts:
+			bad2.append(tag + ":opts" + str(opts2.size()))
+		for o in opts2:
+			var od: Dictionary = o
+			if str(od.get("text", "")).strip_edges() == "" or str(od.get("result", "")).strip_edges() == "":
+				bad2.append(tag + ":empty-opt")
+			var eff2: Dictionary = od.get("eff", {})
+			for sk in eff2.get("stat", {}):
+				if not (str(sk) in stat_keys):
+					bad2.append(tag + ":stat-" + str(sk))
+			for ak in eff2.get("aff", {}):
+				if not (str(ak) in Data.CHAR_ORDER):
+					bad2.append(tag + ":aff-" + str(ak))
+			if eff2.has("mystery") and int(eff2["mystery"]) > 2:
+				bad2.append(tag + ":mystery")
+		if tag.begins_with("NIGHT_POOL:") and not str(ev2.get("title", "")).begins_with("夜话 · "):
+			bad2.append(tag + ":title-prefix")
+		if tag.begins_with("EXPLORE:") and not str(ev2.get("title", "")).begins_with("秘境 · "):
+			bad2.append(tag + ":title-prefix")
+	for cid in Data.CHAR_ORDER:
+		var vpool: Array = Data.VISITS.get(cid, [])
+		if vpool.size() != 5:
+			bad2.append("VISITS:" + str(cid) + "=" + str(vpool.size()))
+		for vit in vpool:
+			var vd: Dictionary = vit
+			if str(vd.get("text", "")).strip_edges().length() < 20 or (vd.get("opts", []) as Array).size() != 2:
+				bad2.append("VISITS:" + str(cid) + ":shape")
+				continue
+			var vo0: Dictionary = vd["opts"][0]
+			var vo1: Dictionary = vd["opts"][1]
+			if not vo0.has("need") or not vo0.has("bonus") or not (str(vo0["bonus"]) in stat_keys):
+				bad2.append("VISITS:" + str(cid) + ":opt0-need/bonus")
+			if str(vo0["need"][0]) != str(vo0["bonus"]):
+				bad2.append("VISITS:" + str(cid) + ":need!=fav")
+			if int(vo0.get("aff", 0)) <= int(vo1.get("aff", 0)) or vo1.has("need"):
+				bad2.append("VISITS:" + str(cid) + ":aff-order")
+			for vo in [vo0, vo1]:
+				if str(vo.get("result", "")).strip_edges().length() < 20:
+					bad2.append("VISITS:" + str(cid) + ":result")
+		var ppool: Array = Data.POST_DUAL_VISITS.get(cid, [])
+		if ppool.size() != 3:
+			bad2.append("POST:" + str(cid) + "=" + str(ppool.size()))
+		for pit in ppool:
+			var pd: Dictionary = pit
+			if str(pd.get("text", "")).strip_edges().length() < 20 or (pd.get("opts", []) as Array).size() != 2:
+				bad2.append("POST:" + str(cid) + ":shape")
+	ok(bad2.is_empty(), "60 条事件结构完整（标题/正文/选项数/选项文本与结果非空/eff 键合法）", str(bad2))
 	# 走真实 flow._present_event：改标题不改背景（事件自带 bg 优先；fake 兜底固定返回 bg_room）
 	var fake = BgFakeHost.new()
 	fake.st = GameState.new()

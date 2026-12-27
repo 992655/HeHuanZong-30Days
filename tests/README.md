@@ -8,7 +8,7 @@ tests\run_tests.cmd
 Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/run_tests.gd
 ```
 
-退出码 0 = 全通过；1 = 有失败（末尾打印失败项列表）。当前 130 项，覆盖：
+退出码 0 = 全通过；1 = 有失败（末尾打印失败项列表）。当前 131 项，覆盖：
 
 | # | 测试 | 对应审计项 |
 |---|---|---|
@@ -23,7 +23,7 @@ Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/run
 | 9 | CG 5×2 图集帧索引 + 11 条 strip × 4 角色 4480×1024 | 缺点 5-6 |
 | 10 | Char2D 2.5D 动效契约（无 TIME、无高频波、角色系数、mipmaps） | 2.5D 方案 P0 |
 | 11 | 立绘 18 + 分层差分 36 + 语音 57 + 凌霜部件 12×4 | 缺点 5-7 |
-| 12 | 事件显式 bg：NIGHT_MAIN 10 + NIGHT_POOL 6 + EXPLORE 4 每条合法；经 flow._present_event 改名不改背景 | 第三批 3.3 |
+| 12 | 事件显式 bg：NIGHT_MAIN 10 + NIGHT_POOL 26 + EXPLORE 24 = 60 条每条合法；结构完整性断言（标题/正文/选项数/选项非空/eff 合法/前缀/VISITS 5 段·POST 3 条）；经 flow._present_event 改名不改背景 | 第三批 3.3 + v6.6 |
 | 13 | 体位 id 单一真源：dual_play POSES ↔ 3 角色×6 体位差分 / prelude；Python 工具用 load_pose_ids | 第三批 3.4 |
 
 ## 第二批：新模块冒烟 `tests/smoke_main.gd`（独立 104 项）
@@ -49,3 +49,4 @@ v6.5（2026-12-22）：SHADER_FILES 补 `post_fx`/`l2d_grade`/`stage_heat`（+6 
 哨兵验收（2026-12-22）：预置带 `__SMOKE_SENTINEL__` 的 `save_auto.json`（161B）/ `.bak`（22B）/ `.tmp`（22B）→ 连跑两次 smoke，均 PASS 70 / FAIL 0，三文件 sha256 前 16 位 3eb18bc073e5f2e3 / 660ca7f116f4b0d2 / 6e6ba18300b76690 与跑前一致（幂等）。
 第三批追加：旧档读入后 `_open_char_view_for("ghost")` 回退凌霜、`_open_char_view_for("baizhi")` 标题/副标题刷新（+2 项 → 67 项）。
 畸形存档幽灵 id（aff/undress/dual_done/visited_today/visit_count 混入 `ghost`）的读档过滤与查表默认值断言在 `run_tests.gd` 第 [2] 节。
+v6.6（2026-12-27）：事件池扩写——`run_tests.gd` [12] 的事件数断言 20→60，并新增 1 条结构完整性断言（总 130→131 项）；同节顺带核对 VISITS 每人 5 段、POST_DUAL_VISITS 每人 3 条、选项 aff 递减与 need==偏好属性。`smoke_main.gd` 未动，仍 104 项。
