@@ -104,7 +104,7 @@ dotnet skeldump\bin\Release\net8.0\skeldump.dll skel2\sk_25f40010.bin
 
 - `tools/_tbn/`（内存转储、骨架 JSON、spine-csharp 副本）共约 450MB，已加入 `.gitignore`，不提交。
 - 骨架/贴图是对方游戏资产，不入库、不搬运；只保留本报告与节奏数值。
-- 我们自己的「凌霜 12 层错层（剑/头饰被归进后发）」「样貌 face-lock」仍是待办，本次未动。
+- 我们自己的「凌霜 12 层错层」已于 2026-12-27 复查：**错层不成立**（02_sword 完整含剑、与 03_hair_back 重叠为 0 px，见 `tools/reports/linshuang_layer_audit.md`）；「样貌 face-lock」仍是待办。
 
 
 ---
